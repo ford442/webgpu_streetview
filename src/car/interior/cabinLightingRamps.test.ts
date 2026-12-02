@@ -110,12 +110,14 @@ describe('cabinLightingRamps', () => {
       headlightsOn: false,
       domeLightOn: true,
     });
-    // The toggle has to be a visible change on seats/wheel/floor (real-GPU shots,
-    // dome on, luma 0–255, this pass vs before: wheel 11 → 22, dash top 6 → 19),
-    // and the dome stays the dominant source — the cluster spill is a small
-    // fraction of it.
-    expect(fill.dome).toBeGreaterThan(1.0);
-    expect(fill.dash).toBeLessThan(fill.dome * 0.3);
+    // The toggle has to be a visible change on seats/wheel/floor (real-GPU
+    // shots, luma 0–255, dome off → on: wheel 5 → 35, seats/floor 6 → 20), and
+    // the dome stays the dominant source — the cluster spill is a small
+    // fraction of it. The upper bound keeps what sits right under the lamp
+    // (headrests, console) from clipping.
+    expect(fill.dome).toBeGreaterThan(3.5);
+    expect(fill.dome).toBeLessThan(6);
+    expect(fill.dash).toBeLessThan(fill.dome * 0.1);
     expect(fill.hemi).toBeLessThan(0.02);
     expect(emit.domeFixture).toBeGreaterThan(0.7);
     expect(emit.domeFixture).toBeLessThanOrEqual(0.9);

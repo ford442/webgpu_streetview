@@ -63,7 +63,7 @@ export interface CarInteriorBootstrapResult {
     rightWindowLight: THREE.PointLight | undefined;
     headlightsLight: THREE.SpotLight;
     interiorBounceLight: THREE.PointLight;
-    domeLightSource: THREE.PointLight;
+    domeLightSource: THREE.SpotLight;
     dashLight: THREE.PointLight;
     sunLight: THREE.DirectionalLight;
     panoEnvironment: PanoEnvironment;

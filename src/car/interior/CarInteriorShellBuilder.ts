@@ -161,9 +161,9 @@ export class CarInteriorShellBuilder {
         // Hangs just under the headliner (sedan roof slab underside is 1.575,
         // the Cortianics glass 1.57). At 1.59 the disc sat inside the slab.
         domeLightFixtureMesh.position.set(0, 1.56, 0.3);
-        // The dome point light is centimetres away. On layer 0 it inverse-square
-        // lights this diffuser to a flat white disc. Layer 1 keeps the emissive
-        // as the visible source; the light still fills the cabin on layer 0.
+        // The dome light is centimetres away. It sits above this disc and
+        // points down, so the lens face is not lit by it; layer 1 keeps the
+        // emissive as the visible source if the light is ever moved below.
         // The cabin camera enables layer 1 (see CarInteriorBootstrap).
         domeLightFixtureMesh.layers.set(1);
         mountGroup.add(domeLightFixtureMesh);

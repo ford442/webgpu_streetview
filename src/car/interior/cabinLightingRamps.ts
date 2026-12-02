@@ -188,7 +188,11 @@ export function cabinFillTargets(input: CabinRampInput): CabinFillTargets {
     night * 0.11 +
     (input.headlightsOn ? night * 0.05 : 0) +
     (input.domeLightOn ? 0.02 : 0);
-  const dome = input.domeLightOn ? 1.3 : 0;
+  // Downward spot (LightingBuilder). 4.5 puts the wheel rim and seats at a
+  // readable warm level at night without clipping what sits right under it
+  // (real-GPU shots, luma 0–255, dome off → on: wheel 5 → 35, dash top
+  // 4 → 25, seats/floor 6 → 20, sky through the windshield 52 → 53).
+  const dome = input.domeLightOn ? 4.5 : 0;
   // The spot lands on the hood/road edge. In daylight a lit lamp is invisible
   // against the sun, so the cabin-side spot keeps only a trace by day and
   // reaches full strength at night (night = 1 is the old flat 0.2).

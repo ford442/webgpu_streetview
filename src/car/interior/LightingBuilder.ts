@@ -12,7 +12,7 @@ export interface InteriorLights {
   rightWindowLight: THREE.PointLight | undefined;
   headlightsLight: THREE.SpotLight;
   interiorBounceLight: THREE.PointLight;
-  domeLightSource: THREE.PointLight;
+  domeLightSource: THREE.SpotLight;
   dashLight: THREE.PointLight;
   sunLight: THREE.DirectionalLight;
 }
@@ -145,9 +145,21 @@ export function buildInteriorLighting(
   interiorBounceLight.position.set(0, 0.42, -0.3);
   interiorGroup.add(interiorBounceLight);
 
-  const domeLightSource = new THREE.PointLight(0xffe8b0, 0, 2.8, 2);
-  domeLightSource.position.set(0, 1.72, 0.3);
+  // The dome is a recessed lamp: it throws light down, not sideways. As an
+  // omni point light it lit the windshield's pale tint as hard as the seats,
+  // so switching it on at night laid a grey veil over the road (sky through
+  // the glass 47 → 76 of 255) while the wheel stayed black. A wide downward
+  // cone with a full penumbra falls off like a diffuser: seats and console
+  // under it, the wheel and dash top at its edge, and the windshield centre
+  // (~77° off axis) at the rim where the penumbra has reached zero. It sits above the fixture and the headliner
+  // underside, both of which face away from it, so neither gets a hot spot.
+  // Decay 1.5, not 2: the diffuser is a 22 cm disc, not a point, and the
+  // flatter falloff keeps the headrests from out-shining the dash.
+  const domeLightSource = new THREE.SpotLight(0xffe8b0, 0, 3.2, 1.35, 1, 1.5);
+  domeLightSource.position.set(0, 1.58, 0.3);
+  domeLightSource.target.position.set(0, 0, 0.3);
   interiorGroup.add(domeLightSource);
+  interiorGroup.add(domeLightSource.target);
 
   // Real-sun directional light — world-fixed so it stays with the sky as the
   // car yaws. Position/colour/intensity come from SunCalc each update.
