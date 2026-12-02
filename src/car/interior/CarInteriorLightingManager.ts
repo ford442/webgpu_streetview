@@ -19,7 +19,7 @@ import { frameNow } from '../../xr/frameClock';
 export class CarInteriorLightingManager {
     constructor(
         private headlightsLight: THREE.SpotLight | undefined,
-        private domeLightSource: THREE.PointLight | undefined,
+        private domeLightSource: THREE.SpotLight | undefined,
         private domeLightFixtureMesh: THREE.Mesh | null,
         private domeSwitchMesh: THREE.Mesh | null,
         private digitalClockMesh: THREE.Mesh | null,
@@ -112,6 +112,7 @@ export class CarInteriorLightingManager {
         };
         add(this.dashLight);
         add(this.domeLightSource);
+        if (this.domeLightSource) add(this.domeLightSource.target);
         add(this.headlightsLight);
         if (this.headlightsLight) add(this.headlightsLight.target);
         add(this.interiorBounceLight);

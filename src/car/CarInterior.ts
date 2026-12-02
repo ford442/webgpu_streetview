@@ -60,7 +60,7 @@ export class CarInterior implements CarInteriorAssemblyHost {
     public tachometerNeedle!: THREE.Mesh;
     public gaugeRig: GaugeRig | null = null;
     public headlightsLight!: THREE.SpotLight;
-    public domeLightSource!: THREE.PointLight;
+    public domeLightSource!: THREE.SpotLight;
     public domeLightFixtureMesh!: THREE.Mesh;
     public domeSwitchMesh!: THREE.Mesh;
     public interiorBounceLight!: THREE.PointLight;

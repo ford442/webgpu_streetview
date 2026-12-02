@@ -5,7 +5,7 @@ import { cabinEmitterTargets, cabinFillTargets } from './cabinLightingRamps';
 
 function makeRig(clinical = false) {
   const sun = new THREE.DirectionalLight(0xffffff, 0);
-  const dome = new THREE.PointLight(0xffe8b0, 0);
+  const dome = new THREE.SpotLight(0xffe8b0, 0);
   const headlights = new THREE.SpotLight(0xffffcc, 0);
   const dash = new THREE.PointLight(0xffe6c2, 0);
   const cluster = new THREE.MeshStandardMaterial();

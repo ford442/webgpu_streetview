@@ -95,12 +95,41 @@ describe('LightingBuilder — studio IBL ownership', () => {
         expect(generatorDispose).toHaveBeenCalledTimes(1);
     });
 
+    it('dome is a downward cone in car-body space that misses the windshield', () => {
+        const group = new THREE.Group();
+        const dome = buildInteriorLighting(new THREE.Scene(), group, RENDERER, VEHICLES.sedan).domeLightSource;
+
+        // Light and target both ride the car rig, so the cone never follows the head.
+        expect(dome.parent).toBe(group);
+        expect(dome.target.parent).toBe(group);
+        const axis = dome.target.position.clone().sub(dome.position).normalize();
+        expect(axis.y).toBeCloseTo(-1, 5);
+
+        // three's spot falloff: smoothstep(cos(angle), cos(angle·(1 − penumbra)), cos θ).
+        const falloff = (x: number, y: number, z: number) => {
+            const cosTheta = new THREE.Vector3(x, y, z).sub(dome.position).normalize().dot(axis);
+            return THREE.MathUtils.smoothstep(
+                cosTheta,
+                Math.cos(dome.angle),
+                Math.cos(dome.angle * (1 - dome.penumbra)),
+            );
+        };
+        // Windshield centre (CarInteriorGlazingBuilder): at the rim of the
+        // cone, where the penumbra has taken the light to nothing — the dome
+        // cannot veil the road through the glass.
+        expect(falloff(0, 1.3, -0.88)).toBeLessThan(0.01);
+        // Steering wheel centre and the driver's seat are well inside it.
+        expect(falloff(-0.35, 0.86, -0.52)).toBeGreaterThan(0.35);
+        expect(falloff(-0.35, 0.6, 0.2)).toBeGreaterThan(0.8);
+        expect(dome.penumbra).toBe(1);
+    });
+
     it('builds the analytic rig synchronously, before the IBL resolves', () => {
         const scene = new THREE.Scene();
         const lights = buildInteriorLighting(scene, new THREE.Group(), RENDERER, VEHICLES.sedan);
 
         expect(lights.sunLight).toBeInstanceOf(THREE.DirectionalLight);
-        expect(lights.domeLightSource).toBeInstanceOf(THREE.PointLight);
+        expect(lights.domeLightSource).toBeInstanceOf(THREE.SpotLight);
         expect(scene.environment).toBeNull();
         // Accent stays on emissive trim. The dash point is a warm spill for
         // every vehicle, including the green sedan.
