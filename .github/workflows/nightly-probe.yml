@@ -74,6 +74,8 @@ jobs:
           retention-days: 14
 
       - name: Run hold-pause probe
+        id: hold-pause-probe
+        if: ${{ !cancelled() }}
         run: npm run probe:hold-pause
         env:
           REACT_APP_MAPS_API_KEY: ${{ secrets.REACT_APP_MAPS_API_KEY }}
@@ -89,7 +91,7 @@ jobs:
       # A red nightly must not be a badge nobody reads: open (or comment on) one
       # issue per failing night-streak, deduped by title.
       - name: Open a regression issue
-        if: failure() && github.event_name == 'schedule'
+        if: ${{ !cancelled() && github.event_name == 'schedule' && steps.hold-pause-probe.outcome == 'failure' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
