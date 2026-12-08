@@ -5,6 +5,8 @@
  * all descendant CSS-module classes automatically pick up the variables.
  */
 
+import { DEFAULT_VEHICLE, getVehicleConfig, vehicleGlowColor, type VehicleType } from './VehicleManager';
+
 export interface Theme {
   '--bg-primary': string;
   '--bg-glass': string;
@@ -83,27 +85,19 @@ function hexToRgba(hex: string, alpha: number): string {
 }
 
 /**
- * HUD glow that matches the 3D cluster colour temperature per vehicle.
- * Day (night ≈ 0) keeps the environment fallback so golden-hour/sunset tints
- * still reach the glass; night replaces the old cyan wash.
+ * HUD glow in the 3D cluster's colour. The halo, ambient strip and this CSS
+ * glow all read `vehicleGlowColor`, so the HUD cannot drift from the cabin
+ * (the old per-vehicle table had: sedan teal-green over a #4CAF50 cluster,
+ * a muted gold over the limo's #FFD700 halo).
+ * Day (night < 0.08) keeps the environment fallback so golden-hour/sunset
+ * tints still reach the glass; night replaces it with the cluster colour.
  */
 export function clusterAmbientGlow(
-  vehicle: 'sedan' | 'convertible' | 'science-lab' | 'limousine' | 'cortianics' | undefined,
+  vehicle: VehicleType | undefined,
   nightIntensity: number,
   dayFallback: string,
 ): string {
   if (nightIntensity < 0.08) return dayFallback;
-  const a = Math.min(0.36, 0.1 + nightIntensity * 0.2).toFixed(3);
-  switch (vehicle) {
-    case 'science-lab':
-      return `rgba(0, 180, 200, ${a})`;
-    case 'convertible':
-      return `rgba(255, 110, 64, ${a})`;
-    case 'limousine':
-      return `rgba(212, 176, 96, ${a})`;
-    case 'cortianics':
-      return `rgba(220, 32, 28, ${a})`;
-    default:
-      return `rgba(70, 210, 130, ${a})`;
-  }
+  const alpha = Math.min(0.36, 0.1 + nightIntensity * 0.2);
+  return hexToRgba(vehicleGlowColor(getVehicleConfig(vehicle ?? DEFAULT_VEHICLE)), Number(alpha.toFixed(3)));
 }

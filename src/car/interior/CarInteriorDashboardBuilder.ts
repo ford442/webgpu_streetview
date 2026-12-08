@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type VehicleConfig } from '../VehicleManager';
+import { type VehicleConfig, vehicleGlowColor } from '../VehicleManager';
 import { resolveGaugeLayout } from '../vehicleLayout';
 import { type GeometryFactory } from './GeometryFactory';
 import { type LODManager } from './LODManager';
@@ -81,7 +81,6 @@ export class CarInteriorDashboardBuilder {
         dashTop.position.set(0, 1.0, -0.85);
         this.interiorGroup.add(dashTop);
 
-        const accentHex = parseInt(this.vehicleConfig.accentColor.replace('#', '0x'));
         // Dark recess the dials sit in. The dials (white emissive × painted face)
         // are the light; a saturated well here reads as one flat neon slab.
         const clusterMat = new THREE.MeshStandardMaterial({
@@ -152,7 +151,8 @@ export class CarInteriorDashboardBuilder {
 
             const clusterGlow = createCabinGlowSprite({
                 kind: 'cluster',
-                color: accentHex,
+                // Same colour the HUD's --ambient-glow is drawn in (theme.ts).
+                color: parseInt(vehicleGlowColor(this.vehicleConfig).replace('#', '0x')),
                 width: clusterBezelW * 1.15,
                 height: clusterBezelH * 1.35,
                 useShader: this.quality === 'high',

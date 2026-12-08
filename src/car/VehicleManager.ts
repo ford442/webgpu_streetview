@@ -38,7 +38,19 @@ export interface VehicleConfig {
     steeringWheel?: SteeringWheelOverrides;
     dashboardLayout: 'standard' | 'minimal' | 'lab' | 'luxury';
     accentColor: string;
+    /**
+     * Colour of the cabin's light *sources*: the cluster halo, ambient strip
+     * and the HUD's `--ambient-glow`. Omitted = `accentColor`. Set it only
+     * where the night light differs from the trim accent (Cortianics: gold
+     * stitching, red cluster). Read it through `vehicleGlowColor`.
+     */
+    glowColor?: string;
     theme: 'dark' | 'light' | 'neon' | 'clinical';
+}
+
+/** The one colour a vehicle's cabin glow (3D halos and DOM HUD) is drawn in. */
+export function vehicleGlowColor(config: Pick<VehicleConfig, 'accentColor' | 'glowColor'>): string {
+    return config.glowColor ?? config.accentColor;
 }
 
 export const VEHICLES: Record<VehicleType, VehicleConfig> = {
@@ -194,6 +206,7 @@ export const VEHICLES: Record<VehicleType, VehicleConfig> = {
         },
         dashboardLayout: 'luxury',
         accentColor: '#C9A227',
+        glowColor: '#DC201C',
         theme: 'dark',
     },
 };
