@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { type VehicleConfig } from '../VehicleManager';
+import { type VehicleConfig, vehicleGlowColor } from '../VehicleManager';
 import { createCabinGlowSprite, type CabinGlowSprite } from './CabinEmitterGlow';
 import { registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
@@ -49,7 +49,7 @@ export class CarInteriorVariantBuilder {
 
     private buildLabFeatures(): CarInteriorVariantResult {
         const glowSprites: CabinGlowSprite[] = [];
-        const accentHex = parseInt(this.vehicleConfig.accentColor.replace('#', '0x'));
+        const glowHex = parseInt(vehicleGlowColor(this.vehicleConfig).replace('#', '0x'));
         const monitorGeo = new THREE.BoxGeometry(0.4, 0.25, 0.05);
         // Dark teal, not the full accent. The center-display ramp still
         // brightens these at night; a saturated #00BCD4 face reads as a
@@ -75,7 +75,7 @@ export class CarInteriorVariantBuilder {
             if (this.quality !== 'low') {
                 const glow = createCabinGlowSprite({
                     kind: 'cluster',
-                    color: accentHex,
+                    color: glowHex,
                     width: 0.44,
                     height: 0.28,
                     useShader: this.quality === 'high',
@@ -193,9 +193,10 @@ export class CarInteriorVariantBuilder {
 
         // Accent trim: joins the cabin glow registry so the red strip fades to a
         // hint in daylight instead of holding a night wash under full sun.
+        const glowHex = parseInt(vehicleGlowColor(this.vehicleConfig).replace('#', '0x'));
         const ambientStripMat = new THREE.MeshStandardMaterial({
             color: 0x55120f,
-            emissive: 0xdc201c,
+            emissive: glowHex,
             emissiveIntensity: 0,
             roughness: 0.35,
             metalness: 0.2,
@@ -208,7 +209,7 @@ export class CarInteriorVariantBuilder {
 
         const clusterGlow = createCabinGlowSprite({
             kind: 'cluster',
-            color: 0xdc201c,
+            color: glowHex,
             width: 1.4,
             height: 0.08,
             useShader: this.quality === 'high',
