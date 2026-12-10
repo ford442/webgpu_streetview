@@ -84,8 +84,10 @@ export class CarInteriorGlazingBuilder {
             this.interiorGroup.add(bottomSeal);
         }
 
+        // Plastic stem, like the mirror housing it carries (`frame`).
         const mirrorMountGeo = new THREE.CylinderGeometry(0.01, 0.01, 0.15, 6);
-        const mirrorMount = new THREE.Mesh(mirrorMountGeo, this.materials.metal);
+        const mirrorMount = new THREE.Mesh(mirrorMountGeo, this.materials.frame);
+        mirrorMount.name = 'rearviewMirrorStem';
         mirrorMount.position.set(0, 1.5, -0.85);
         this.interiorGroup.add(mirrorMount);
     }
@@ -175,8 +177,11 @@ export class CarInteriorGlazingBuilder {
         wiperLeft.position.set(-0.2, 1.1, -0.9);
         this.interiorGroup.add(wiperLeft);
 
+        // Arms are matte black trim (`frame`). In brushed metal they stood
+        // pale against the road through the glass by day.
         const leftWiperBladGeo = new THREE.BoxGeometry(0.02, 0.3, 0.02);
-        const leftWiperBlad = new THREE.Mesh(leftWiperBladGeo, this.materials.metal);
+        const leftWiperBlad = new THREE.Mesh(leftWiperBladGeo, this.materials.frame);
+        leftWiperBlad.name = 'wiperArmL';
         leftWiperBlad.position.set(0, 0.15, 0);
         leftWiperBlad.rotation.set(0, 0, -Math.PI / 6);
         wiperLeft.add(leftWiperBlad);
@@ -187,7 +192,8 @@ export class CarInteriorGlazingBuilder {
         this.interiorGroup.add(wiperRight);
 
         const rightWiperBladGeo = new THREE.BoxGeometry(0.02, 0.3, 0.02);
-        const rightWiperBlad = new THREE.Mesh(rightWiperBladGeo, this.materials.metal);
+        const rightWiperBlad = new THREE.Mesh(rightWiperBladGeo, this.materials.frame);
+        rightWiperBlad.name = 'wiperArmR';
         rightWiperBlad.position.set(0, 0.15, 0);
         rightWiperBlad.rotation.set(0, 0, Math.PI / 6);
         wiperRight.add(rightWiperBlad);

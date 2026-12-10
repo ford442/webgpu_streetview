@@ -71,8 +71,14 @@ export class CarInteriorSteeringBuilder {
             steeringWheelGroup.add(spoke);
         }
 
+        // Column shroud and stalk are moulded plastic in a real car, so they
+        // share the pillar/door trim (`frame`, which follows the theme). As
+        // brushed aluminium they read as a pale pipe under the wheel, brighter
+        // than the dash and rim around them by day, and the lap-level dash
+        // spill lit them at night (cabinTrimMaterials.test.ts).
         const columnGeo = new THREE.CylinderGeometry(0.025, 0.03, 0.4, 8);
-        const column = new THREE.Mesh(columnGeo, this.materials.metal);
+        const column = new THREE.Mesh(columnGeo, this.materials.frame);
+        column.name = 'steeringColumn';
         column.position.set(
             wheelCfg.columnPosition.x,
             wheelCfg.columnPosition.y,
@@ -104,7 +110,7 @@ export class CarInteriorSteeringBuilder {
         this.interiorGroup.add(pivot);
 
         const stalkGeo = new THREE.CylinderGeometry(0.008, 0.01, 0.16, 8);
-        const stalk = new THREE.Mesh(stalkGeo, this.materials.metal);
+        const stalk = new THREE.Mesh(stalkGeo, this.materials.frame);
         // Lay the cylinder along +X so it cantilevers out of the column.
         stalk.geometry.rotateZ(Math.PI / 2);
         stalk.geometry.translate(0.08, 0, 0);
