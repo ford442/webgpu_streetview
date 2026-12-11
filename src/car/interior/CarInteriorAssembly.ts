@@ -238,7 +238,7 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
         cabin.add(host.locationPanel.mesh);
         host.locationPanel.setLocation(host.lastLocationInfo);
         host.locationPanel.setHeading(host.lastCompassHeading);
-        host.locationPanel.setNightGlow(host.lightingManager?.getSunNightFactor() ?? 0);
+        host.locationPanel.setNightGlow(host.lightingManager?.getEffectiveNight() ?? 0);
     }
 
     host.sunShafts?.dispose();
@@ -257,7 +257,7 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
         host.centerDisplay.setHeading(host.lastCompassHeading);
         host.centerDisplay.setRouteGuidance(host.lastRouteGuidance);
         host.centerDisplay.setMedia(host.lastMediaInfo.name, host.lastMediaInfo.tags, host.lastMediaInfo.playing);
-        host.centerDisplay.setNightGlow(host.lightingManager?.getSunNightFactor() ?? 0);
+        host.centerDisplay.setNightGlow(host.lightingManager?.getEffectiveNight() ?? 0);
     }
 
     if (host.quality !== 'low') {
