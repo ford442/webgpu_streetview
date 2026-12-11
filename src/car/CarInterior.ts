@@ -204,7 +204,10 @@ export class CarInterior implements CarInteriorAssemblyHost {
 
     public setSunPosition(azimuth: number, altitude: number): void {
         this.lightingManager.setSunState(azimuth, altitude);
-        const night = this.lightingManager.getSunNightFactor();
+        // Effective night (max of preset + sun), the same factor the cluster and
+        // setInteriorLighting use — sun-only here dropped the screens to day
+        // glow on every hop under a Night preset.
+        const night = this.lightingManager.getEffectiveNight();
         this.panoEnvironment.setIntensity(this.lightingManager.getIblIntensity());
         this.locationPanel?.setNightGlow(night);
         this.centerDisplay?.setNightGlow(night);
