@@ -16,8 +16,10 @@ const Compass: React.FC<CompassProps> = ({ heading }) => {
         <div
             style={{
                 position: 'absolute',
-                top: '20px',
-                left: '20px',
+                // Start below the fixed banner stack (z-index 2000, `--sv-banner-h`) and inside the
+                // safe area, like the toolbar does — otherwise a banner hides the compass (#385).
+                top: 'calc(20px + max(var(--sv-banner-h, 0px), var(--sv-safe-top, 0px)))',
+                left: 'max(20px, var(--sv-safe-left, 0px))',
                 width: '80px',
                 height: '80px',
                 pointerEvents: 'none',
