@@ -8,6 +8,7 @@ import {
     clusterGlowLevel,
     domeGlowLevel,
     iblIntensityFromNight,
+    overcastTint,
     sunBaseIntensityFromStrength,
     sunNightFactorFromAltitude,
     sunIntensityUnderWeather,
@@ -57,6 +58,10 @@ export class CarInteriorLightingManager {
     private emitterGlows: CabinGlowSprite[] = [];
     private auxDisplayMats: THREE.MeshStandardMaterial[] = [];
     private lastNightIntensity: number = 0;
+    /** Clear-sky sun / sky colours from the last sun state; rain greys them in `applySkyColors`. */
+    private readonly sunClearColor = new THREE.Color(0xfff4e6);
+    private readonly skyClearColor = new THREE.Color(0xfff5e0);
+    private hasSkyColors = false;
 
     // Sun colour ramp: warm at the horizon (golden hour) → neutral at midday.
     private static readonly SUN_WARM = new THREE.Color(0xffab5e);
@@ -133,24 +138,43 @@ export class CarInteriorLightingManager {
 
         this.placeSun();
 
+        const strength = sunStrengthFromAltitude(altitude);
         if (this.sunLight) {
-            const strength = sunStrengthFromAltitude(altitude);
             this.sunBaseIntensity = sunBaseIntensityFromStrength(strength);
-            this.sunLight.color
-                .copy(CarInteriorLightingManager.SUN_WARM)
-                .lerp(CarInteriorLightingManager.SUN_NEUTRAL, strength);
         }
+        this.sunClearColor
+            .copy(CarInteriorLightingManager.SUN_WARM)
+            .lerp(CarInteriorLightingManager.SUN_NEUTRAL, strength);
 
         const sinAlt = Math.sin(altitude);
         const goldenness = Math.max(0, 1 - Math.abs(sinAlt) / 0.35);
-        const tint = new THREE.Color()
+        this.skyClearColor
             .copy(CarInteriorLightingManager.SKY_DAY)
             .lerp(CarInteriorLightingManager.SKY_GOLDEN, goldenness)
             .lerp(CarInteriorLightingManager.SKY_NIGHT, this.sunNightFactor);
-        this.hemisphereLight?.color.copy(tint);
-        this.overheadLight?.color.copy(tint);
-        this.leftWindowLight?.color.copy(tint);
-        this.rightWindowLight?.color.copy(tint);
+        this.hasSkyColors = true;
+        this.applySkyColors();
+    }
+
+    /**
+     * Write the sun / sky tints, greyed by the current rain (`overcastTint`).
+     * Runs on sun state and on weather changes; until the first sun state the
+     * rig keeps the colours LightingBuilder gave it.
+     */
+    private applySkyColors(): void {
+        if (!this.hasSkyColors) return;
+        const rain = this.weatherIntensity;
+        const tinted = (c: THREE.Color, out: THREE.Color) => {
+            const [r, g, b] = overcastTint([c.r, c.g, c.b], rain);
+            out.setRGB(r, g, b);
+        };
+        if (this.sunLight) tinted(this.sunClearColor, this.sunLight.color);
+        const sky = new THREE.Color();
+        tinted(this.skyClearColor, sky);
+        this.hemisphereLight?.color.copy(sky);
+        this.overheadLight?.color.copy(sky);
+        this.leftWindowLight?.color.copy(sky);
+        this.rightWindowLight?.color.copy(sky);
     }
 
     /**
@@ -196,7 +220,10 @@ export class CarInteriorLightingManager {
 
     /** 0-1 rain intensity; dims the sun and diffuses window light. */
     public setWeatherIntensity(rain: number): void {
-        this.weatherIntensity = Math.max(0, Math.min(1, rain));
+        const next = Math.max(0, Math.min(1, rain));
+        if (next === this.weatherIntensity) return;
+        this.weatherIntensity = next;
+        this.applySkyColors();
     }
 
     public getWeatherIntensity(): number {

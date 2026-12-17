@@ -127,6 +127,47 @@ export function sunIntensityUnderWeather(base: number, rain: number, effectiveNi
   return base * (1 - Math.max(0, Math.min(1, rain)) * 0.75) * day;
 }
 
+/** Linear RGB, 0–1 per channel. */
+export type LinearRgb = readonly [number, number, number];
+
+/** Rec. 709 relative luminance of a linear RGB triplet. */
+export function linearLuminance(rgb: LinearRgb): number {
+  return 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+}
+
+/**
+ * How far rain pulls the sun / sky tints toward overcast grey. Capped below 1
+ * so a downpour at golden hour keeps a trace of warmth instead of going flat.
+ */
+export function overcastTintMix(rain: number): number {
+  return Math.max(0, Math.min(1, rain)) * 0.65;
+}
+
+/**
+ * Cool bias of the overcast grey (per channel, multiplies luminance). Weighted
+ * by Rec. 709 these sum just under 1, so the grey is never brighter than the
+ * colour it replaces.
+ */
+const OVERCAST_BIAS: LinearRgb = [0.97, 0.99, 1.03];
+
+/**
+ * Overcast skies are grey. Without this the rain dimmed the sun but kept its
+ * colour, so a wet golden hour still painted the leather orange and a rainy
+ * night stayed moonlight-blue. The tint is pulled toward a slightly cool grey
+ * of its *own* luminance: rain desaturates, it never brightens (the #171
+ * night floor holds), and rain 0 returns the input unchanged.
+ */
+export function overcastTint(rgb: LinearRgb, rain: number): [number, number, number] {
+  const mix = overcastTintMix(rain);
+  if (mix <= 0) return [rgb[0], rgb[1], rgb[2]];
+  const lum = linearLuminance(rgb);
+  return [
+    rgb[0] + (lum * OVERCAST_BIAS[0] - rgb[0]) * mix,
+    rgb[1] + (lum * OVERCAST_BIAS[1] - rgb[1]) * mix,
+    rgb[2] + (lum * OVERCAST_BIAS[2] - rgb[2]) * mix,
+  ];
+}
+
 /** Pano IBL contribution: keep enough by day for leather/dash, dim hard at night. */
 export function iblIntensityFromNight(effectiveNight: number): number {
   const n = Math.max(0, Math.min(1, effectiveNight));
