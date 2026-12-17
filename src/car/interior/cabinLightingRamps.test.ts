@@ -14,7 +14,10 @@ import {
   gaugeNeedleGlow,
   headlightsSpotIntensity,
   iblIntensityFromNight,
+  linearLuminance,
   locationPanelGlowFromNight,
+  overcastTint,
+  overcastTintMix,
   sunBaseIntensityFromStrength,
   sunNightFactorFromAltitude,
   sunSideFromBearing,
@@ -437,5 +440,40 @@ describe('headlight look pass', () => {
     expect(on.bounce - off.bounce).toBeGreaterThan(dryOn.bounce);
     expect(on.ambient).toBeCloseTo(off.ambient, 6);
     expect(on.bounce).toBeLessThan(0.25);
+  });
+});
+
+describe('overcast tint', () => {
+  const GOLDEN = [1, 0.57, 0.27] as const;
+  const NIGHT_SKY = [0.04, 0.07, 0.17] as const;
+  const spread = (c: readonly number[]) => Math.max(...c) - Math.min(...c);
+
+  it('rain 0 leaves the tint untouched', () => {
+    expect(overcastTintMix(0)).toBe(0);
+    expect(overcastTint(GOLDEN, 0)).toEqual([...GOLDEN]);
+  });
+
+  it('rain greys golden hour monotonically but keeps a trace of warmth', () => {
+    let prev = spread(GOLDEN);
+    for (const rain of [0.25, 0.5, 0.75, 1]) {
+      const c = overcastTint(GOLDEN, rain);
+      expect(spread(c)).toBeLessThan(prev);
+      prev = spread(c);
+    }
+    const downpour = overcastTint(GOLDEN, 1);
+    expect(downpour[0]).toBeGreaterThan(downpour[2]);
+  });
+
+  it('never brightens: a rainy night stays under the clear-night floor', () => {
+    for (const base of [GOLDEN, NIGHT_SKY, [1, 0.96, 0.88] as const]) {
+      for (const rain of [0.3, 1, 5]) {
+        expect(linearLuminance(overcastTint(base, rain))).toBeLessThanOrEqual(linearLuminance(base) + 1e-9);
+      }
+    }
+  });
+
+  it('clamps out-of-range rain', () => {
+    expect(overcastTintMix(-1)).toBe(0);
+    expect(overcastTintMix(3)).toBe(overcastTintMix(1));
   });
 });

@@ -85,3 +85,33 @@ describe('CarInteriorLightingManager night-preset sun', () => {
     expect(rig.sun.intensity).toBe(0);
   });
 });
+
+describe('CarInteriorLightingManager overcast colour', () => {
+  it('rain greys the sun and sky tints, and clearing restores them exactly', () => {
+    const sun = new THREE.DirectionalLight(0xffffff, 0);
+    const hemi = new THREE.HemisphereLight(0xffffff, 0x1a1a28, 0);
+    const manager = new CarInteriorLightingManager(
+      undefined, undefined, null, null, null, null, null,
+      hemi, undefined, undefined, undefined, undefined, undefined,
+      null, null, sun,
+    );
+    // Low sun: golden hour.
+    manager.setSunState(0.4, 0.05);
+    const clearSun = sun.color.clone();
+    const clearSky = hemi.color.clone();
+    const sat = (c: THREE.Color) => Math.max(c.r, c.g, c.b) - Math.min(c.r, c.g, c.b);
+
+    manager.setWeatherIntensity(1);
+    expect(sat(sun.color)).toBeLessThan(sat(clearSun) * 0.5);
+    expect(sat(hemi.color)).toBeLessThan(sat(clearSky) * 0.5);
+
+    // Sun updates while it rains stay grey.
+    manager.setSunState(0.41, 0.05);
+    expect(sat(sun.color)).toBeLessThan(sat(clearSun) * 0.5);
+
+    manager.setWeatherIntensity(0);
+    manager.setSunState(0.4, 0.05);
+    expect(sun.color.equals(clearSun)).toBe(true);
+    expect(hemi.color.equals(clearSky)).toBe(true);
+  });
+});
