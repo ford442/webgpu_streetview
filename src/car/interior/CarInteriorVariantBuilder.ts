@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type VehicleConfig, vehicleGlowColor } from '../VehicleManager';
 import { createCabinGlowSprite, type CabinGlowSprite } from './CabinEmitterGlow';
+import { LAB_MONITOR_EMISSIVE } from './cabinLightingRamps';
 import { registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
 
@@ -51,14 +52,15 @@ export class CarInteriorVariantBuilder {
         const glowSprites: CabinGlowSprite[] = [];
         const glowHex = parseInt(vehicleGlowColor(this.vehicleConfig).replace('#', '0x'));
         const monitorGeo = new THREE.BoxGeometry(0.4, 0.25, 0.05);
-        // Dark teal, not the full accent. The center-display ramp still
-        // brightens these at night; a saturated #00BCD4 face reads as a
-        // light panel and washes the clinical cabin.
+        // Standby screens: a faint teal backlight, not a lit panel. The faces
+        // are blank and span half the dash, so anything stronger out-shines
+        // the cluster at night (the center-display ramp still lifts them).
+        // Matte, or the lap-level dash spill shows as a hot spot in the glass.
         const monitorMat = new THREE.MeshStandardMaterial({
             color: 0x041014,
-            emissive: 0x0c5c66,
+            emissive: LAB_MONITOR_EMISSIVE,
             emissiveIntensity: 0.24,
-            roughness: 0.35,
+            roughness: 0.62,
             metalness: 0.04,
         });
 

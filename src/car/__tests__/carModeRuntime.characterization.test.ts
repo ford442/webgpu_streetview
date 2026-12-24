@@ -355,6 +355,20 @@ describe('carModeRuntime — lifecycle', () => {
         expect(interior.update).toHaveBeenCalled();
     });
 
+    it("feeds the variant plugins the cabin's effective night, after the rig has taken this frame's", () => {
+        const state = runtime.initCarMode(container());
+        runtime.toggleCarMode(true);
+        const interior = madeInteriors[0]!;
+        let rigNight = 0;
+        interior.setInteriorLighting = vi.fn((_hl: boolean, night: number) => { rigNight = night; });
+        interior.getEffectiveNight = vi.fn(() => rigNight);
+
+        runtime.updateCarMode(0, 0, 0, 0, 0.8);
+
+        expect(state.limoAtmosphere.setNightFactor).toHaveBeenCalledWith(0.8);
+        expect(state.labAtmosphere.setNightFactor).toHaveBeenCalledWith(0.8);
+    });
+
     it('passes the car-local head pose straight to the camera, never a world heading', () => {
         runtime.initCarMode(container());
         runtime.toggleCarMode(true);

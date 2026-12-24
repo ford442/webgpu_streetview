@@ -4,6 +4,7 @@ import {
   CONTENT_MAP_EMISSIVE,
   DASH_SPILL_COLOR,
   DISPLAY_HOUSING_EMISSIVE,
+  LAB_MONITOR_EMISSIVE,
   cabinEmitterTargets,
   cabinFillTargets,
   cabinGlowScale,
@@ -23,6 +24,7 @@ import {
   sunSideFromBearing,
   sunStrengthFromAltitude,
   sunIntensityUnderWeather,
+  variantFillScale,
   windowFillBalance,
 } from './cabinLightingRamps';
 
@@ -326,6 +328,7 @@ describe('cabinLightingRamps', () => {
     expect(CONTENT_MAP_EMISSIVE).toBe(0xffffff);
     expect(luma(CLUSTER_WELL_EMISSIVE)).toBeLessThan(0.02);
     expect(luma(DISPLAY_HOUSING_EMISSIVE)).toBeLessThan(0.02);
+    expect(luma(LAB_MONITOR_EMISSIVE)).toBeLessThan(0.02);
     expect(luma(DASH_SPILL_COLOR)).toBeGreaterThan(0.6);
     const r = (DASH_SPILL_COLOR >> 16) & 255;
     const g = (DASH_SPILL_COLOR >> 8) & 255;
@@ -475,5 +478,17 @@ describe('overcast tint', () => {
   it('clamps out-of-range rain', () => {
     expect(overcastTintMix(-1)).toBe(0);
     expect(overcastTintMix(3)).toBe(overcastTintMix(1));
+  });
+});
+
+describe('variant plugin fill', () => {
+  it('is full by day, gone at full night, and never rises with night', () => {
+    expect(variantFillScale(0)).toBe(1);
+    expect(variantFillScale(1)).toBe(0);
+    expect(variantFillScale(-1)).toBe(1);
+    expect(variantFillScale(2)).toBe(0);
+    for (let n = 0; n < 1; n += 0.1) {
+      expect(variantFillScale(n + 0.1)).toBeLessThanOrEqual(variantFillScale(n));
+    }
   });
 });

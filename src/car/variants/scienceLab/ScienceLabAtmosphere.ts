@@ -1,7 +1,16 @@
 import * as THREE from 'three';
 import type { VehicleType } from '../../VehicleManager';
 import { ScienceLabAudio } from './scienceLabAudio';
-import { buildEquipmentRack, buildInstrumentDisplays, buildSampleStorage, createScienceLabLighting } from './scienceLabGeometry';
+import {
+    buildEquipmentRack,
+    buildInstrumentDisplays,
+    buildSampleStorage,
+    createScienceLabLighting,
+    LAB_DAY_AMBIENT,
+    LAB_DAY_OVERHEAD,
+    type ScienceLabLighting,
+} from './scienceLabGeometry';
+import { variantFillScale } from '../../interior/cabinLightingRamps';
 import { type ScienceLabGeometryContext } from './scienceLabContext';
 import { createScienceLabMaterials, type ScienceLabMaterials } from './scienceLabMaterials';
 import { applyLabInstrumentOverlay } from './instrumentWidgets';
@@ -52,7 +61,10 @@ export class ScienceLabAtmosphere {
     private labGroup = new THREE.Group();
 
     private materials: ScienceLabMaterials;
+    private lighting: ScienceLabLighting;
     private uvLight: THREE.PointLight;
+    /** 1 = day, 0 = night; eased toward `variantFillScale` like the base rig. */
+    private fillScale = 1;
 
     private instrumentDisplays: THREE.Mesh[] = [];
     private displayMaterials: THREE.MeshStandardMaterial[] = [];
@@ -77,8 +89,8 @@ export class ScienceLabAtmosphere {
         this.root.add(this.equipmentGroup, this.labGroup);
 
         this.materials = createScienceLabMaterials();
-        const lighting = createScienceLabLighting(this.root);
-        this.uvLight = lighting.uvLight;
+        this.lighting = createScienceLabLighting(this.root);
+        this.uvLight = this.lighting.uvLight;
 
         const ctx = this.createGeometryContext();
         buildEquipmentRack(ctx);
@@ -113,6 +125,17 @@ export class ScienceLabAtmosphere {
 
     setVehicleType(type: VehicleType): void {
         this.root.visible = type === 'science-lab';
+    }
+
+    /**
+     * Per-frame, with the cabin's effective night (0-1): the lab's daylight
+     * fill leaves with the sun, or the white dash glows like a lit room and
+     * the windshield tint veils the road.
+     */
+    setNightFactor(effectiveNight: number): void {
+        this.fillScale += (variantFillScale(effectiveNight) - this.fillScale) * 0.05;
+        this.lighting.ambient.intensity = LAB_DAY_AMBIENT * this.fillScale;
+        this.lighting.overhead.intensity = LAB_DAY_OVERHEAD * this.fillScale;
     }
 
     toggleUVLight(): boolean {
