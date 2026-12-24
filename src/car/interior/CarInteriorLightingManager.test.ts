@@ -115,3 +115,23 @@ describe('CarInteriorLightingManager overcast colour', () => {
     expect(hemi.color.equals(clearSky)).toBe(true);
   });
 });
+
+describe('CarInteriorLightingManager pano IBL', () => {
+  it('follows the sun down by day and keeps the night floor', () => {
+    const { manager } = makeRig();
+    // No sun state yet: the pano is taken at face value.
+    expect(manager.getIblIntensity(0)).toBe(1);
+
+    manager.setSunState(0.6, 0.6);
+    expect(manager.getIblIntensity(0)).toBe(1);
+
+    manager.setSunState(0.6, 0.08);
+    const golden = manager.getIblIntensity(0);
+    expect(golden).toBeLessThan(0.7);
+    expect(golden).toBeGreaterThan(0.5);
+    expect(manager.getIblIntensity(1)).toBeCloseTo(0.18, 5);
+
+    manager.setSunState(0.6, 0.6);
+    expect(manager.getIblIntensity(0)).toBe(1);
+  });
+});

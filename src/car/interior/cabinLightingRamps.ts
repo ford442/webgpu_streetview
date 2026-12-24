@@ -171,10 +171,32 @@ export function overcastTint(rgb: LinearRgb, rain: number): [number, number, num
   ];
 }
 
-/** Pano IBL contribution: keep enough by day for leather/dash, dim hard at night. */
-export function iblIntensityFromNight(effectiveNight: number): number {
+/** Pano IBL level with the sun on the horizon (1 = sun ~14° up or higher). */
+export const HORIZON_IBL_LEVEL = 0.45;
+
+/** Pano IBL level at full night, whatever the sun was doing before. */
+const NIGHT_IBL_LEVEL = 0.18;
+
+/**
+ * Daytime pano IBL level for a direct-sun strength (`sunStrengthFromAltitude`).
+ * Street View panos are photographed in daylight, so at golden hour the map
+ * still holds a midday sky. Left at full level it added the warm low sun *on
+ * top of* noon skylight and the cabin came out brighter than at midday. The
+ * real sky dims as the sun drops; following it lets the low sun model the cabin.
+ */
+export function dayIblLevel(sunStrength: number): number {
+  const s = Math.max(0, Math.min(1, sunStrength));
+  return HORIZON_IBL_LEVEL + (1 - HORIZON_IBL_LEVEL) * s;
+}
+
+/**
+ * Pano IBL contribution: keep enough by day for leather/dash, dim hard at
+ * night. `dayLevel` (`dayIblLevel`) is where the night ramp starts from; the
+ * night end is fixed, so a low sun never lowers the #171 night floor.
+ */
+export function iblIntensityFromNight(effectiveNight: number, dayLevel = 1): number {
   const n = Math.max(0, Math.min(1, effectiveNight));
-  return 1 - n * 0.82;
+  return dayLevel + (NIGHT_IBL_LEVEL - dayLevel) * n;
 }
 
 /**

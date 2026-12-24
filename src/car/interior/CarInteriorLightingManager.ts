@@ -6,6 +6,7 @@ import {
     cabinFillTargets,
     headlightsSpotIntensity,
     clusterGlowLevel,
+    dayIblLevel,
     domeGlowLevel,
     iblIntensityFromNight,
     overcastTint,
@@ -53,6 +54,8 @@ export class CarInteriorLightingManager {
     private weatherIntensity: number = 0;
     /** Sun intensity before weather attenuation (set with the sun state). */
     private sunBaseIntensity: number = 0;
+    /** Pano IBL level before the night ramp; 1 until the first sun state arrives. */
+    private dayIbl = 1;
     /** Disables the ambient breathing modulation. */
     private reducedMotion: boolean = false;
     private emitterGlows: CabinGlowSprite[] = [];
@@ -139,6 +142,7 @@ export class CarInteriorLightingManager {
         this.placeSun();
 
         const strength = sunStrengthFromAltitude(altitude);
+        this.dayIbl = dayIblLevel(strength);
         if (this.sunLight) {
             this.sunBaseIntensity = sunBaseIntensityFromStrength(strength);
         }
@@ -215,7 +219,7 @@ export class CarInteriorLightingManager {
     }
 
     public getIblIntensity(nightIntensity?: number): number {
-        return iblIntensityFromNight(this.getEffectiveNight(nightIntensity));
+        return iblIntensityFromNight(this.getEffectiveNight(nightIntensity), this.dayIbl);
     }
 
     /** 0-1 rain intensity; dims the sun and diffuses window light. */
