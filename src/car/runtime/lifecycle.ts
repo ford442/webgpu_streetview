@@ -215,6 +215,10 @@ export function updateCarMode(carHeading: number, headYaw: number, headPitch: nu
 
     // Update interior lighting based on headlights, night intensity, and dome light
     state.interior.setInteriorLighting(headlightsOn, nightIntensity, domeLightOn);
+    // The variant plugins bring their own lamps; their fill follows the same night.
+    const effectiveNight = state.interior.getEffectiveNight();
+    state.limoAtmosphere.setNightFactor(effectiveNight);
+    state.labAtmosphere.setNightFactor(effectiveNight);
 
     // Render the car interior
     state.interior.render();

@@ -6,6 +6,24 @@ import * as THREE from 'three';
 import { LimoAtmosphere } from '../limousine/LimoAtmospherePlugin';
 import { ScienceLabAtmosphere } from '../scienceLab/ScienceLabAtmosphere';
 
+/** Nearest the windshield plane gets to the rear plugins (`CarInteriorGlazingBuilder`: z -0.88). */
+const WINDSHIELD_Z = -0.88;
+
+const lightsUnder = (group: THREE.Group): THREE.Light[] => {
+    const lights: THREE.Light[] = [];
+    group.updateMatrixWorld(true);
+    group.traverse((o) => { if (o instanceof THREE.Light) lights.push(o); });
+    return lights;
+};
+/** Ambient, hemisphere and directional lights: no distance falloff, so they light the whole cabin. */
+const unboundedLevel = (group: THREE.Group): number =>
+    lightsUnder(group)
+        .filter((l) => !(l instanceof THREE.PointLight || l instanceof THREE.SpotLight))
+        .reduce((sum, l) => sum + l.intensity, 0);
+const settle = (plugin: { setNightFactor(n: number): void }, night: number) => {
+    for (let i = 0; i < 400; i++) plugin.setNightFactor(night);
+};
+
 /**
  * Pins the PR2 fold-in: the limo/lab atmosphere used to live in orphan
  * `LimousineMode` / `ScienceLabInterior` classes that owned a private
@@ -105,5 +123,46 @@ describe('ScienceLabAtmosphere — scene plugin, not a second cabin', () => {
         expect(atmosphere.toggleUVLight()).toBe(false);
         expect(atmosphere.toggleEquipment()).toBe(false);
         expect(atmosphere.getState().equipmentActive).toBe(false);
+    });
+});
+
+describe('variant lights stay out of the front cabin at night', () => {
+    const plugins = {
+        limousine: (g: THREE.Group) => new LimoAtmosphere(g, 'limousine'),
+        'science-lab': (g: THREE.Group) => new ScienceLabAtmosphere(g),
+    };
+
+    it.each(Object.entries(plugins))('%s: broad fill leaves with the sun and comes back by day', (_name, make) => {
+        const group = new THREE.Group();
+        const plugin = make(group);
+        const day = unboundedLevel(group);
+        expect(day).toBeGreaterThan(0);
+
+        settle(plugin, 1);
+        expect(unboundedLevel(group)).toBeCloseTo(0, 6);
+        settle(plugin, 0);
+        expect(unboundedLevel(group)).toBeCloseTo(day, 6);
+    });
+
+    it.each(Object.entries(plugins))('%s: point lamps do not reach the windshield', (_name, make) => {
+        const group = new THREE.Group();
+        make(group);
+        const lamps = lightsUnder(group).filter(
+            (l): l is THREE.PointLight => l instanceof THREE.PointLight && l.intensity > 0,
+        );
+        expect(lamps.length).toBeGreaterThan(0);
+        for (const lamp of lamps) {
+            const z = lamp.getWorldPosition(new THREE.Vector3()).z;
+            expect(lamp.distance).toBeGreaterThan(0); // 0 = infinite range in Three
+            expect(lamp.distance).toBeLessThan(z - WINDSHIELD_Z);
+        }
+    });
+
+    it('changing the limo mood at night does not bring the ambient back', () => {
+        const group = new THREE.Group();
+        const limo = new LimoAtmosphere(group, 'limousine');
+        settle(limo, 1);
+        limo.setMoodLighting('business');
+        expect(unboundedLevel(group)).toBeCloseTo(0, 6);
     });
 });

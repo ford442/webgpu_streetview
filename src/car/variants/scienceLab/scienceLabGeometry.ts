@@ -2,26 +2,40 @@ import * as THREE from 'three';
 import { buildInstrumentDisplays as buildInstrumentDisplayWidgets } from './instrumentWidgets';
 import type { ScienceLabGeometryContext } from './scienceLabContext';
 
+/** Broad fill at full day. `ScienceLabAtmosphere.setNightFactor` fades both to zero at night. */
+export const LAB_DAY_AMBIENT = 0.5;
+export const LAB_DAY_OVERHEAD = 0.7;
+
+/**
+ * Reach of the rack's own lamps (world metres). The rack stands behind the
+ * front seats, 1.6 m or more from the dash face and the windshield: inside
+ * this radius the lamps light the bench, not the glass.
+ */
+const LAB_TASK_LIGHT_RANGE = 1.6;
+const LAB_INSTRUMENT_GLOW_RANGE = 1.1;
+
 export interface ScienceLabLighting {
+    ambient: THREE.AmbientLight;
+    overhead: THREE.DirectionalLight;
     uvLight: THREE.PointLight;
     taskLights: THREE.PointLight[];
 }
 
 export function createScienceLabLighting(scene: THREE.Object3D): ScienceLabLighting {
-    const ambient = new THREE.AmbientLight(0xffffff, 0.5);
+    const ambient = new THREE.AmbientLight(0xffffff, LAB_DAY_AMBIENT);
     scene.add(ambient);
 
-    const overheadLight1 = new THREE.DirectionalLight(0xfffff0, 0.7);
+    const overheadLight1 = new THREE.DirectionalLight(0xfffff0, LAB_DAY_OVERHEAD);
     overheadLight1.position.set(0, 2.5, 0);
     scene.add(overheadLight1);
 
     const taskLights: THREE.PointLight[] = [];
-    const taskLight1 = new THREE.PointLight(0xffffff, 0.5, 4);
+    const taskLight1 = new THREE.PointLight(0xffffff, 0.5, LAB_TASK_LIGHT_RANGE);
     taskLight1.position.set(0.3, 1.8, 0);
     taskLights.push(taskLight1);
     scene.add(taskLight1);
 
-    const taskLight2 = new THREE.PointLight(0xffffff, 0.4, 3);
+    const taskLight2 = new THREE.PointLight(0xffffff, 0.4, LAB_TASK_LIGHT_RANGE);
     taskLight2.position.set(-0.3, 1.8, 0.5);
     taskLights.push(taskLight2);
     scene.add(taskLight2);
@@ -30,11 +44,12 @@ export function createScienceLabLighting(scene: THREE.Object3D): ScienceLabLight
     uvLight.position.set(0.5, 1.6, 0.3);
     scene.add(uvLight);
 
-    const instrumentGlow = new THREE.PointLight(0x00ff88, 0.3, 2);
+    // A tint from the rack screens. At 0.3 it painted the front seats solid green at night.
+    const instrumentGlow = new THREE.PointLight(0x00ff88, 0.08, LAB_INSTRUMENT_GLOW_RANGE);
     instrumentGlow.position.set(0.3, 1.0, -0.5);
     scene.add(instrumentGlow);
 
-    return { uvLight, taskLights };
+    return { ambient, overhead: overheadLight1, uvLight, taskLights };
 }
 
 export function buildEquipmentRack(ctx: ScienceLabGeometryContext): void {

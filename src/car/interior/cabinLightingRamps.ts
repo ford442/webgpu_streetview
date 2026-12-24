@@ -99,6 +99,9 @@ export const CLUSTER_WELL_EMISSIVE = 0x10120e;
 /** Housing behind the infotainment screen. The live screen is the emitter. */
 export const DISPLAY_HOUSING_EMISSIVE = 0x0e1012;
 
+/** Science-lab monitor face: blank standby screens, dark enough to sit under the cluster rings. */
+export const LAB_MONITOR_EMISSIVE = 0x05262b;
+
 /**
  * Linear albedo scale for lacquered accent trim (dash strips, gauge bezel
  * rings, display frame, shifter knob, stalk tips). The accent is a *light*:
@@ -186,6 +189,17 @@ export function cabinGlowScale(
 ): number {
   const n = Math.max(0, Math.min(1, night));
   return 0.07 + n * 1.05 + (headlightsOn ? n * 0.12 : 0) + breathe;
+}
+
+/**
+ * Day share (1 → 0) of the broad fill a vehicle variant plugin brings along
+ * (science-lab ambient + overhead, limousine mood ambient). Ambient and
+ * directional lights ignore distance, so a fill meant for the rear rack or the
+ * lounge lands on the dash and the windshield tint too. The base rig owns the
+ * night floor (`cabinFillTargets`); a variant adds nothing to it.
+ */
+export function variantFillScale(effectiveNight: number): number {
+  return 1 - Math.max(0, Math.min(1, effectiveNight));
 }
 
 /** Cabin-side headlight spot: trace by day, full at night, 0 when off. */

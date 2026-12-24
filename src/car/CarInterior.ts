@@ -350,6 +350,11 @@ export class CarInterior implements CarInteriorAssemblyHost {
         this.lightingManager.setDomeLight(on);
     }
 
+    /** 0-1 night the cabin is lit for (preset or real sun, whichever is darker). */
+    public getEffectiveNight(): number {
+        return this.lightingManager.getEffectiveNight();
+    }
+
     public setInteriorLighting(headlightsOn: boolean, nightIntensity: number, domeLightOn: boolean): void {
         this.lightingManager.setInteriorLighting(headlightsOn, nightIntensity, domeLightOn);
         const effectiveNight = this.lightingManager.getEffectiveNight(nightIntensity);

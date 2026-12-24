@@ -8,6 +8,7 @@ import {
     tickLimoAtmosphere,
     type LimoState,
 } from './limoAtmosphere';
+import { variantFillScale } from '../../interior/cabinLightingRamps';
 import { frameNow } from '../../../xr/frameClock';
 
 export type { LimoState };
@@ -30,6 +31,12 @@ export type { LimoState };
  */
 const ROOT_OFFSET_Z = 0.85;
 const ROOT_SCALE = 0.6;
+/**
+ * Reach of the mood lights (world metres; light range ignores the root scale).
+ * They sit about 2 m behind the windshield: at the old 4 m they lit its tint
+ * and greyed the road at night. This keeps them in the lounge.
+ */
+const LIMO_MOOD_LIGHT_RANGE = 1.9;
 
 export class LimoAtmosphere {
     private root = new THREE.Group();
@@ -47,6 +54,10 @@ export class LimoAtmosphere {
     private barLight!: THREE.PointLight;
     private ambientLight!: THREE.AmbientLight;
     private ceilingLights: THREE.SpotLight[] = [];
+    /** Ambient level of the current mood by day; `fillScale` takes it out at night. */
+    private moodAmbient = 0;
+    /** 1 = day, 0 = night; eased toward `variantFillScale` like the base rig. */
+    private fillScale = 1;
     private intercomButton!: THREE.Mesh;
 
     private state: LimoState;
@@ -176,7 +187,7 @@ export class LimoAtmosphere {
             [0.8, 0.8, 1.2],
         ];
         moodPositions.forEach((pos, idx) => {
-            const light = new THREE.PointLight(moodColors[idx % moodColors.length], 0, 4);
+            const light = new THREE.PointLight(moodColors[idx % moodColors.length], 0, LIMO_MOOD_LIGHT_RANGE);
             light.position.set(...pos);
             this.moodLights.push(light);
             this.moodLightsGroup.add(light);
@@ -322,6 +333,18 @@ export class LimoAtmosphere {
 
     private applyMoodLighting(): void {
         applyLimoMoodLighting(this.state, this.moodLights, this.ambientLight, this.barLight);
+        this.moodAmbient = this.ambientLight.intensity;
+        this.ambientLight.intensity = this.moodAmbient * this.fillScale;
+    }
+
+    /**
+     * Per-frame, with the cabin's effective night (0-1). An ambient light has
+     * no range, so the lounge's mood fill also lands on the driver's dash and
+     * the windshield; at night the mood and bar lamps carry the lounge alone.
+     */
+    setNightFactor(effectiveNight: number): void {
+        this.fillScale += (variantFillScale(effectiveNight) - this.fillScale) * 0.05;
+        this.ambientLight.intensity = this.moodAmbient * this.fillScale;
     }
 
     private applyScreenContent(): void {
