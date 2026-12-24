@@ -4,12 +4,14 @@ import {
   CONTENT_MAP_EMISSIVE,
   DASH_SPILL_COLOR,
   DISPLAY_HOUSING_EMISSIVE,
+  HORIZON_IBL_LEVEL,
   LAB_MONITOR_EMISSIVE,
   cabinEmitterTargets,
   cabinFillTargets,
   cabinGlowScale,
   centerDisplayGlowFromNight,
   clusterGlowLevel,
+  dayIblLevel,
   domeGlowLevel,
   gaugeDialGlow,
   gaugeNeedleGlow,
@@ -53,6 +55,35 @@ describe('cabinLightingRamps', () => {
     expect(iblIntensityFromNight(0)).toBe(1);
     expect(iblIntensityFromNight(1)).toBeCloseTo(0.18, 5);
     expect(iblIntensityFromNight(0.5)).toBeCloseTo(0.59, 5);
+  });
+
+  it('dims the daylight pano IBL with a low sun, and leaves a high sun alone', () => {
+    const at = (deg: number) => dayIblLevel(sunStrengthFromAltitude(deg * DEG));
+    expect(at(15)).toBe(1);
+    expect(at(60)).toBe(1);
+    // Golden hour: below midday, still the larger share of the skylight.
+    expect(at(4.6)).toBeGreaterThan(0.55);
+    expect(at(4.6)).toBeLessThan(0.7);
+    expect(at(0)).toBe(HORIZON_IBL_LEVEL);
+    expect(at(-10)).toBe(HORIZON_IBL_LEVEL);
+  });
+
+  it('IBL falls all the way from midday to night without a step, to the same night floor', () => {
+    const ibl = (deg: number) => iblIntensityFromNight(
+      sunNightFactorFromAltitude(deg * DEG),
+      dayIblLevel(sunStrengthFromAltitude(deg * DEG)),
+    );
+    let prev = ibl(20);
+    for (let deg = 19.75; deg >= -15; deg -= 0.25) {
+      const next = ibl(deg);
+      expect(next).toBeLessThanOrEqual(prev + 1e-9);
+      expect(prev - next).toBeLessThan(0.02);
+      prev = next;
+    }
+    // Night is the same whether the sun set or the preset was switched at noon.
+    expect(ibl(-15)).toBeCloseTo(0.18, 5);
+    expect(iblIntensityFromNight(1, 1)).toBeCloseTo(0.18, 5);
+    expect(iblIntensityFromNight(1, HORIZON_IBL_LEVEL)).toBeCloseTo(0.18, 5);
   });
 
   it('keeps accent glow nearly off by day and raises it at night', () => {

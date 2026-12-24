@@ -6,7 +6,7 @@
  * and composites the cabin texture over a synthetic road with the production
  * `CabinCompositePass`. Reports a PNG data URL on `window.__out.png`.
  *
- * Query: w, h, frames, night (0-1), alt (sun altitude, rad), az, dome, hl,
+ * Query: w, h, frames, settle (undrawn light-rig steps before frame 1, default 200), night (0-1), alt (sun altitude, rad), az, dome, hl,
  * rain, vehicle, quality (low|medium|high, default medium), yaw (head yaw, deg, + = look right like
  * Street View), pitch (deg, + = look up).
  * Diagnostics: `probe` (emitter attribution over `region=x0,y0,x1,y1` as frame
@@ -47,6 +47,7 @@ if (spoof) {
 const W = Number(q.get('w') ?? 960);
 const H = Number(q.get('h') ?? 540);
 const frames = Number(q.get('frames') ?? 90);
+const settle = Number(q.get('settle') ?? 200);
 const night = Number(q.get('night') ?? 0);
 const alt = Number(q.get('alt') ?? (night > 0.5 ? -0.4 : 0.6));
 const az = Number(q.get('az') ?? 0.6);
@@ -128,6 +129,10 @@ async function main() {
     interior.setWeatherIntensity(rain);
     interior.setDomeLight(dome);
     interior.setHeadlights(hl);
+
+    // The rig lerps ~5% a frame, so 30 rendered frames only reach ~79% of a
+    // target. Step it to its resting state first; none of this draws.
+    for (let i = 0; i < settle; i++) interior.lightingManager.setInteriorLighting(hl, night, dome);
 
     for (let f = 0; f < frames; f++) {
         // updateCarMode takes the car-local head pose in radians, +yaw = look LEFT.
