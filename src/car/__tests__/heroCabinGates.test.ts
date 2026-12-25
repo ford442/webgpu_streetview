@@ -56,7 +56,6 @@ describe('hero cabin gauge needles', () => {
       undefined,
       undefined,
       undefined,
-      undefined,
       'high',
       true,
     );

@@ -17,7 +17,6 @@ import { VanityMirror } from './VanityMirror';
 import { beginCabinGlowRegistry, createMaterials } from './MaterialFactory';
 import { type GeometryFactory } from './GeometryFactory';
 import { type LODManager } from './LODManager';
-import { type RainSystem } from './RainSystem';
 import { type DustMoteSystem } from './DustMoteSystem';
 import { type InteriorMicroInteractions } from './InteriorMicroInteractions';
 import { type CarInteriorAnimator } from './CarInteriorAnimator';
@@ -53,7 +52,6 @@ export interface CarInteriorAssemblyHost {
     scene: THREE.Scene;
     canvas: HTMLCanvasElement;
     postProcessing?: import('./PostProcessingManager').PostProcessingManager;
-    rainSystem?: RainSystem;
     dustMoteSystem?: DustMoteSystem;
     microInteractions: InteriorMicroInteractions;
     leverCallbacks: CabinLeverCallbacks;
@@ -142,9 +140,6 @@ export function setupWindowWeatherOverlay(host: CarInteriorAssemblyHost): void {
     }
     if (host.dustMoteSystem && !host.interiorGroup.children.includes(host.dustMoteSystem.getObject())) {
         host.interiorGroup.add(host.dustMoteSystem.getObject());
-    }
-    if (host.rainSystem && !host.interiorGroup.children.includes(host.rainSystem.getMesh())) {
-        host.interiorGroup.add(host.rainSystem.getMesh());
     }
 }
 

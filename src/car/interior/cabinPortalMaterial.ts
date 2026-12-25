@@ -50,6 +50,7 @@
  */
 import * as THREE from 'three';
 import { ClippingGroup, MeshBasicNodeMaterial, TSL } from 'three/webgpu';
+import { DROPLET_SHADE, FINE_DROPS, LARGE_DROPS, type DropletLayer } from '../../shaders/glassDroplets';
 import { DEFAULT_GLASS_ASPECT } from './windshieldAperture';
 import {
     WET_MASK_ROW_LEFT,
@@ -98,6 +99,7 @@ const {
 // is validated by compiling and running it (`e2e/windshield-portal.spec.ts`), not by tsc.
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type Node = any;
+type FloatNode = ReturnType<typeof TSL.float>;
 
 /**
  * The ACES fit `weather-post` ends on (`aces_tonemap`, SDR body). Mirrored
@@ -295,6 +297,59 @@ export function createRoadDisplay() {
     };
 }
 
+const hash21 = (p: Node) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
+const hash22 = (p: Node) => vec2(hash21(p), hash21(p.add(vec2(19.19, 7.77))));
+
+/**
+ * The drops on the glass (`shaders/glassDroplets.ts`), for the portal and the
+ * decal alike. `gAsp` is glass UV with x scaled by the aspect; `wetGate`
+ * (0 = just wiped, 1 = wet) shrinks the drops.
+ *
+ * Returns the drop under this fragment: coverage, offset from its centre and
+ * radius in glass units, and `rn`, the distance from the centre in radii.
+ */
+export function dropletField(gAsp: Node, time: Node, rain: Node, wetGate: Node) {
+    const layer = (l: DropletLayer) => {
+        const p = gAsp.mul(l.scale);
+        const cell = floor(p).add(vec2(l.seed, l.seed * 1.7));
+        const f = fract(p).sub(0.5);
+        const h = hash22(cell);
+        const life0 = hash22(cell.add(31.31));
+        const t = time.mul(l.rate).add(life0.x);
+        const gen = floor(t);
+        const life = fract(t);
+        // a fresh position each generation, then a slow slide down the glass
+        const h3 = hash22(cell.add(gen.mul(13.37)));
+        const pos = h3.sub(0.5).mul(0.4).add(vec2(0, life.sub(0.5).mul(-0.2)));
+        const coverage = clamp(rain.mul(l.coverageGain), float(0), float(1)).mul(l.coverageMax);
+        const present = step(h.x, coverage);
+        const grow = smoothstep(float(0), float(0.12), life).mul(smoothDown(1.0, 0.85, life));
+        const r = mix(float(l.radiusMin), float(l.radiusMax), h.y).mul(grow).mul(wetGate).max(float(1e-4));
+        const d = f.sub(pos);
+        const dist = length(d);
+        const inside = smoothDown(1.0, 0.82, dist.div(r)).mul(present);
+        return { inside, d: d.div(l.scale), rn: dist.div(r), r: r.div(l.scale) };
+    };
+    const fine = layer(FINE_DROPS);
+    const large = layer(LARGE_DROPS);
+    const useLarge = step(fine.inside, large.inside);
+    return {
+        inside: max(fine.inside, large.inside),
+        d: mix(fine.d, large.d, useLarge),
+        rn: mix(fine.rn, large.rn, useLarge),
+        rGlass: mix(fine.r, large.r, useLarge),
+    };
+}
+
+/** Share of the light a drop's rim takes off, from the distance to its centre in radii. */
+export const dropletRim = (rn: Node): FloatNode =>
+    smoothstep(float(DROPLET_SHADE.rimEdges[0]), float(DROPLET_SHADE.rimEdges[1]), rn).mul(DROPLET_SHADE.rim);
+
+/** Strength of a drop's glint, from the offset to its centre in radii. */
+export const dropletGlint = (unit: Node): FloatNode =>
+    smoothDown(DROPLET_SHADE.glintRadius, 0.0, length(unit.sub(vec2(...DROPLET_SHADE.glintCentre))))
+        .mul(DROPLET_SHADE.glint);
+
 export function createWindshieldPortalTslMaterial(
     wetMask: THREE.Texture,
 ): WindshieldPortalMaterial {
@@ -306,9 +361,6 @@ export function createWindshieldPortalTslMaterial(
 
     const hdrNode = texture(dummyHdr());
     const wetNode = texture(wetMask);
-
-    const hash21 = (p: Node) => fract(sin(dot(p, vec2(127.1, 311.7))).mul(43758.5453));
-    const hash22 = (p: Node) => vec2(hash21(p), hash21(p.add(vec2(19.19, 7.77))));
 
     const material = new MeshBasicNodeMaterial();
     material.lights = false;
@@ -351,44 +403,7 @@ export function createWindshieldPortalTslMaterial(
         );
         const wetGate = smoothstep(float(0.15), float(0.7), wet);
 
-        // --- droplet layers ---
-        const layer = (
-            scale: number,
-            seed: number,
-            coverage: Node,
-            radiusMin: number,
-            radiusMax: number,
-            rate: number,
-        ) => {
-            const p = gAsp.mul(scale);
-            const cell = floor(p).add(vec2(seed, seed * 1.7));
-            const f = fract(p).sub(0.5);
-            const h = hash22(cell);
-            const life0 = hash22(cell.add(31.31));
-            const t = timeU.mul(rate).add(life0.x);
-            const gen = floor(t);
-            const life = fract(t);
-            // a fresh position each generation, then a slow slide down the glass
-            const h3 = hash22(cell.add(gen.mul(13.37)));
-            const pos = h3.sub(0.5).mul(0.4).add(vec2(0, life.sub(0.5).mul(-0.2)));
-            const present = step(h.x, coverage);
-            const grow = smoothstep(float(0), float(0.12), life).mul(smoothDown(1.0, 0.85, life));
-            const r = mix(float(radiusMin), float(radiusMax), h.y).mul(grow).mul(wetGate).max(float(1e-4));
-            const d = f.sub(pos);
-            const dist = length(d);
-            const inside = smoothDown(1.0, 0.82, dist.div(r)).mul(present);
-            return { inside, d: d.div(scale), rn: dist.div(r), r: r.div(scale) };
-        };
-
-        const rain = rainU;
-        const fine = layer(14, 0.0, clamp(rain.mul(1.4), float(0), float(1)).mul(0.8), 0.10, 0.20, 0.09);
-        const large = layer(5, 7.0, clamp(rain.mul(0.55), float(0), float(1)), 0.14, 0.22, 0.05);
-
-        const useLarge = step(fine.inside, large.inside);
-        const inside = max(fine.inside, large.inside);
-        const d = mix(fine.d, large.d, useLarge);
-        const rn = mix(fine.rn, large.rn, useLarge);
-        const rGlass = mix(fine.r, large.r, useLarge);
+        const { inside, d, rn, rGlass } = dropletField(gAsp, timeU, rainU, wetGate);
 
         // --- lens: inverted, magnified sample of the road; stronger bend toward the rim ---
         const gain = mix(float(0.45), float(0.95), rn.mul(rn));
@@ -400,11 +415,8 @@ export function createWindshieldPortalTslMaterial(
         const hdr = sampleLevel0(hdrNode, lensUV).rgb;
         const shown = road.display(hdr, sUV).toVar();
 
-        const edge = smoothstep(float(0.55), float(1.0), rn);
-        shown.assign(shown.mul(float(1).sub(edge.mul(0.45))));
-        const unit = d.div(rGlass.max(float(1e-5)));
-        const spec = smoothDown(0.32, 0.0, length(unit.sub(vec2(-0.35, 0.4))));
-        shown.assign(shown.add(vec3(0.9, 0.95, 1.0).mul(spec).mul(0.5)));
+        shown.assign(shown.mul(float(1).sub(dropletRim(rn))));
+        shown.assign(shown.add(vec3(0.9, 0.95, 1.0).mul(dropletGlint(d.div(rGlass.max(float(1e-5)))))));
 
         // three renders the cabin in linear working space and the output pass
         // sRGB-encodes it, while the road wrote its ACES value to the swap chain

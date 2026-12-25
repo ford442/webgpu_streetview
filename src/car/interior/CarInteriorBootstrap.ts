@@ -4,7 +4,6 @@ import { type VehicleType, type VehicleConfig, getVehicleConfig } from '../Vehic
 import { InteractionHelper } from './InteractionHelper';
 import { GeometryFactory } from './GeometryFactory';
 import { LODManager } from './LODManager';
-import { RainSystem } from './RainSystem';
 import { DustMoteSystem } from './DustMoteSystem';
 import { InteriorMicroInteractions } from './InteriorMicroInteractions';
 import { PerformanceProfiler } from './PerformanceProfiler';
@@ -44,7 +43,6 @@ export interface CarInteriorBootstrapResult {
     geometryFactory: GeometryFactory;
     lodManager: LODManager;
     postProcessing?: PostProcessingManager;
-    rainSystem?: RainSystem;
     dustMoteSystem?: DustMoteSystem;
     microInteractions: InteriorMicroInteractions;
     profiler?: PerformanceProfiler;
@@ -183,9 +181,6 @@ export function bootstrapCarInterior(
     // back to a straight WebGL draw.
     const postProcessing = undefined;
 
-    const rainSystem = new RainSystem(200);
-    interiorGroup.add(rainSystem.getMesh());
-
     let dustMoteSystem: DustMoteSystem | undefined;
     if (gpuProfile.name !== 'low') {
         dustMoteSystem = new DustMoteSystem(56);
@@ -232,7 +227,6 @@ export function bootstrapCarInterior(
         host.speedometerNeedle,
         host.tachometerNeedle,
         lodManager,
-        rainSystem,
         dustMoteSystem,
         host.windowWeatherOverlay,
         microInteractions,
@@ -299,7 +293,6 @@ export function bootstrapCarInterior(
         geometryFactory,
         lodManager,
         postProcessing,
-        rainSystem,
         dustMoteSystem,
         microInteractions,
         profiler,

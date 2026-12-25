@@ -57,6 +57,8 @@ Because of (1), a wrapper three has finished with *can* be disposed — and is, 
 
 `RoadHdrFrame.device` names the `GPUDevice` that owns the texture. A cabin still on a previous device (the road renderer replaced without the device being lost, before the bridge hook has rebuilt car mode) refuses the frame rather than binding a foreign texture, which would be a validation error on every cabin submit.
 
+**The decal draws the same drops.** The pattern lives once, in `src/shaders/glassDroplets.ts`: the portal and the decal's TSL twin build it through `dropletField` (`cabinPortalMaterial.ts`), and the decal's GLSL interpolates the same numbers. The decal cannot refract, so its drops only shade what is behind them (dark rim, darker top) and carry one small glint. Do not give them a colour: a painted drop stays daylight-bright at night. These two layers are the only rain in the cabin; anything drawn on the driver's side of the glass reads as rain falling onto the dash.
+
 **When the portal stands down** (the glass keeps the hole + decal overlay; nothing is an error):
 
 | Condition | Where |

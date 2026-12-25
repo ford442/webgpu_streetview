@@ -70,7 +70,6 @@ export {
     setCarDomeLight,
     getCarDomeLightState,
     setCarMediaInfo,
-    setCarRainActive,
     setCarWeatherAmbient,
     setCarWeather,
     setCarPostProcessingEnabled,

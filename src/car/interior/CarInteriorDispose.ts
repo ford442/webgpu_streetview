@@ -5,7 +5,6 @@ import { type GeometryFactory } from './GeometryFactory';
 import { type LODManager } from './LODManager';
 import type { PanoEnvironment } from './PanoEnvironment';
 import type { PostProcessingManager } from './PostProcessingManager';
-import type { RainSystem } from './RainSystem';
 import type { DustMoteSystem } from './DustMoteSystem';
 import type { WindowWeatherOverlay } from './WindowWeatherOverlay';
 import type { VanityMirror } from './VanityMirror';
@@ -29,7 +28,6 @@ export interface CarInteriorDisposeHost {
     geometryFactory: GeometryFactory;
     lodManager: LODManager;
     postProcessing?: PostProcessingManager;
-    rainSystem?: RainSystem;
     dustMoteSystem?: DustMoteSystem;
     windowWeatherOverlay?: WindowWeatherOverlay;
     vanityMirror?: VanityMirror;
@@ -93,7 +91,6 @@ export function disposeCarInteriorResources(host: CarInteriorDisposeHost): void 
     host.geometryFactory.dispose();
     host.lodManager.dispose();
     if (host.postProcessing) host.postProcessing.dispose();
-    if (host.rainSystem) host.rainSystem.dispose();
     host.dustMoteSystem?.dispose();
     host.windowWeatherOverlay?.dispose();
     host.vanityMirror?.dispose();

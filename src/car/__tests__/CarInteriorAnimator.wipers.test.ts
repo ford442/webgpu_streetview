@@ -38,7 +38,6 @@ function makeAnimator(quality: 'high' | 'medium' | 'low', reducedMotion = false)
     undefined,
     undefined,
     undefined,
-    undefined,
     quality,
     reducedMotion
   );

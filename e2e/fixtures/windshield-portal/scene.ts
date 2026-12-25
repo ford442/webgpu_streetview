@@ -266,12 +266,24 @@ async function main() {
 
     // Opaque-ish pixels (droplet lenses) in the middle of the glass, where the wipers sweep.
     let centreLenses = 0;
+    // The decal's drops are see-through: count what covers anything, and what glows by itself.
+    let centreCovered = 0;
+    let centreGlowing = 0;
     for (let y = Math.floor(H * 0.36); y < Math.floor(H * 0.66); y++) {
         for (let x = Math.floor(W * 0.25); x < Math.floor(W * 0.75); x++) {
-            if (cabinPx[(y * W + x) * 4 + 3]! > 200) centreLenses++;
+            const i = (y * W + x) * 4;
+            const alpha = cabinPx[i + 3]!;
+            if (alpha > 200) centreLenses++;
+            // Above the glass tint (alpha ~25) and the thin film.
+            if (alpha > 60) {
+                centreCovered++;
+                if (cabinPx[i + 1]! > 100) centreGlowing++;
+            }
         }
     }
     out.centreLenses = centreLenses;
+    out.centreCovered = centreCovered;
+    out.centreGlowing = centreGlowing;
 
     const validation = await device.popErrorScope();
     out.validationError = validation ? validation.message : null;

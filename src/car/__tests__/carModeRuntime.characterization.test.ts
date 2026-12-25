@@ -104,7 +104,7 @@ const PUBLIC_API = [
     'isCarCenterDisplayHit', 'cycleCarDisplayPage', 'isCarDomeSwitchHit',
     'isCarSteeringWheelHit', 'toggleVehicleType', 'setVehicleType', 'getCurrentVehicleType',
     'toggleConvertibleRoof', 'toggleWindDeflector', 'setWindSpeed', 'setWindowTint',
-    'setWindTurbulence', 'isConvertibleOpen', 'setCarRainActive', 'setCarWeatherAmbient',
+    'setWindTurbulence', 'isConvertibleOpen', 'setCarWeatherAmbient',
     'triggerCarInteriorPress', 'setCarInteriorEditMode', 'handleCarInteriorPointerDown',
     'handleCarInteriorPointerMove', 'handleCarInteriorPointerUp', 'setCarWeather',
     'setCarPostProcessingEnabled', 'setCarBloomStrength', 'getCarPerformanceString',
