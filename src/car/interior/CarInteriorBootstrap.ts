@@ -280,6 +280,7 @@ export function bootstrapCarInterior(
     lightingManager.setReducedMotion(reducedMotion);
     lightingManager.setEmitterGlows(host.emitterGlowSprites ?? []);
     lightingManager.setAuxDisplayMats(host.auxDisplayMats ?? []);
+    lightingManager.setHeadlinerMat(host.headlinerMat ?? null);
     host.lightingManager = lightingManager;
 
     return {

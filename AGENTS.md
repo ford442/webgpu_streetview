@@ -1177,6 +1177,7 @@ Run this after touching `RearviewMirror.ts`, `rearViewFeed.ts`, `useRearViewFeed
    - Apply the Night time-of-day preset (or max night slider). Toggle headlights and dome light.
    - **Pass**: scene reads as night but road + cabin UI remain readable; headlights clearly lift the forward road; not crushed near-black.
    - Look at the side, rearview and visor vanity mirrors: their glass dims with the cabin and none of them outshines the cluster (their photographs are always daylight).
+   - Dome on, look up: a warm lens with a dark bezel, a soft halo on the headliner behind it, and the headliner lifted out of black but still darker than the view outside. Dome off: only the unlit fixture. Convertible: no lamp or switch in the sky.
    - Repeat with WebGPU default + `?weather=compute` — both live paths should stay in the same ballpark.
 
 5. **Snow / rain fall direction (`?effect=weather`)**

@@ -45,9 +45,14 @@ function radialAlphaTexture(size = 64): THREE.CanvasTexture | null {
   if (!ctx) return null;
   const half = size / 2;
   const grad = ctx.createRadialGradient(half, half, 0, half, half, half);
-  grad.addColorStop(0, '#ffffff');
-  grad.addColorStop(0.55, '#8c8c8c');
-  grad.addColorStop(1, '#000000');
+  // (1 − r²)²: flat over the source, and a tail that reaches zero with no slope.
+  // The add is linear light, where a straight ramp to black ends in a visible rim.
+  const stops = 12;
+  for (let i = 0; i <= stops; i++) {
+    const r = i / stops;
+    const v = Math.round(255 * (1 - r * r) ** 2);
+    grad.addColorStop(r, `rgb(${v}, ${v}, ${v})`);
+  }
   ctx.fillStyle = grad;
   ctx.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(canvas);
@@ -78,9 +83,9 @@ function additiveGlow(
   uniforms.intensity.value = 0;
   uniforms.pulseAmount.value = reducedMotion ? 0 : GLOW_PULSE_AMOUNT;
   uniforms.pulseSpeed.value = 1.1;
-  // Measured against the dome: the fixture disc is r 0.11 and the quad r 0.21.
-  // At radius 0.28 / falloff 2.4 the corona died inside the disc; this keeps
-  // ~0.4 of the peak just outside the fixture and fades to the quad edge.
+  // Measured against the dome: the bezel hides the quad out to r 0.12 and the
+  // quad ends at r 0.3, where this reaches zero with ~0.4 of the peak left
+  // just outside the bezel.
   uniforms.glowRadius.value = 0.3;
   uniforms.falloff.value = 1.3;
   const backend = getCabinMaterialBackend();

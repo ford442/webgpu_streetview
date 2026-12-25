@@ -128,8 +128,11 @@ describe('cabinLightingRamps', () => {
     const day = domeGlowLevel({ ...base, effectiveNight: 0 });
     const night = domeGlowLevel({ ...base, effectiveNight: 1 });
     expect(day).toBeGreaterThan(0);
-    expect(day).toBeLessThan(0.2);
-    expect(night).toBeGreaterThan(0.9);
+    expect(day).toBeLessThan(0.1);
+    // Behind the lens now, so only its outer ring shows: strong, but it must
+    // not wash the headliner out to the lens's own brightness.
+    expect(night).toBeGreaterThan(0.4);
+    expect(night).toBeLessThan(0.6);
     expect(domeGlowLevel({ ...base, domeLightOn: false, effectiveNight: 1 })).toBe(0);
   });
 
@@ -167,7 +170,7 @@ describe('cabinLightingRamps', () => {
       rain: 0,
       headlightsOn: false,
       domeLightOn: true,
-    })).toBeGreaterThan(0.7);
+    })).toBeGreaterThan(0.4);
   });
 
   it('day: sun/IBL dominate; emissives stay on for displays only', () => {

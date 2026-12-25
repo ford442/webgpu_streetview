@@ -354,14 +354,27 @@ export function clusterGlowLevel(input: CabinRampInput): number {
 }
 
 /**
- * Additive halo around the dome disc. Night-weighted: by day the fixture
- * mesh itself reads as "on", and a full halo against a sunlit headliner
+ * Additive halo on the headliner around the dome lamp. Night-weighted: by day
+ * the lens itself reads as "on", and a full halo against a sunlit headliner
  * looks like a sticker, so keep it a faint hint until the sun is down.
  */
 export function domeGlowLevel(input: CabinRampInput): number {
   if (!input.domeLightOn) return 0;
   const night = Math.max(0, Math.min(1, input.effectiveNight));
-  return 0.12 + night * 0.83;
+  return 0.07 + night * 0.43;
+}
+
+/**
+ * Dome light bounced off the seats and floor onto the headliner (emissive, at
+ * the pool's centre; `headlinerBounceProfile` spreads it). The lamp points
+ * down, so without this it burned in a pure black roof. Linear, and small: the
+ * roof should come up out of black, not compete with the lens or the cluster.
+ * By day the sun's own bounce swamps it.
+ */
+export function headlinerBounceLevel(input: CabinRampInput): number {
+  if (!input.domeLightOn) return 0;
+  const night = Math.max(0, Math.min(1, input.effectiveNight));
+  return 0.003 + night * 0.029;
 }
 
 /**
