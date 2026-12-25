@@ -56,7 +56,7 @@ describe('VehicleType SSOT — ConvertibleMode accepts VehicleManager types', ()
         }
     });
 
-    it('keeps the sport trim clear of the lap-level dash light', () => {
+    it('keeps the sport trim clear of the dash spill light', () => {
         // A panel this close to the point light burns brighter than the cluster at night.
         const scene = new THREE.Scene();
         const interiorGroup = new THREE.Group();

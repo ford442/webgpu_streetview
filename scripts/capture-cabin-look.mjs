@@ -5,6 +5,8 @@
  *
  *   npx vite --port 3217 &
  *   E2E_BASE_URL=http://127.0.0.1:3217 node scripts/capture-cabin-look.mjs [outDir] [name=query ...]
+ *
+ * CHROMIUM_PATH overrides the browser binary.
  */
 import { writeFileSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
@@ -27,6 +29,8 @@ const shots = process.argv.length > 3
 mkdirSync(outDir, { recursive: true });
 const browser = await chromium.launch({
   headless: true,
+  // A machine whose installed Chromium is not the one this Playwright expects.
+  executablePath: process.env.CHROMIUM_PATH || undefined,
   args: ['--no-sandbox', '--ignore-gpu-blocklist', '--enable-unsafe-webgpu',
     '--enable-features=Vulkan,WebGPU', '--use-angle=swiftshader',
     '--use-webgpu-adapter=swiftshader', '--disable-vulkan-surface'],

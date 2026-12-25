@@ -341,9 +341,10 @@ export function cabinFillTargets(input: CabinRampInput): CabinFillTargets {
     (input.headlightsOn ? night * 0.14 : 0) +
     rain * 0.1 * (0.3 + day * 0.7) +
     (input.headlightsOn ? rain * night * 0.05 : 0);
-  // The spill sits ~0.4 m off the dash face, so it lands as a patch above the
-  // cluster. At the old 0.22 + 0.1 that patch out-shone the cluster at night;
-  // half that keeps it a glow around the instruments.
+  // The spill sits ~0.45 m off the dash face (`DASH_SPILL_POSITION`), so it
+  // lands as a patch between the cluster and the centre stack. At the old
+  // 0.22 + 0.1 that patch out-shone the cluster at night; half that keeps it
+  // a glow around the instruments.
   const dash =
     night * 0.11 +
     (input.headlightsOn ? night * 0.05 : 0) +

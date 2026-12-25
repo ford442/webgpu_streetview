@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import * as THREE from 'three';
 import { VEHICLES } from '../VehicleManager';
+import { resolveSteeringWheel } from '../vehicleLayout';
 import type { CabinRenderer } from './createCabinRenderer';
 import type { CabinEnvTarget } from './cabinPmrem';
 
@@ -31,6 +32,7 @@ vi.mock('./cabinPmrem', () => ({
 import { DASH_SPILL_COLOR } from './cabinLightingRamps';
 import { DASH } from './CarInteriorDashboardBuilder';
 import { buildInteriorLighting } from './LightingBuilder';
+import { steeringAxis } from './CarInteriorSteeringBuilder';
 import { createCabinPmrem } from './cabinPmrem';
 
 const RENDERER = { isWebGLRenderer: true } as unknown as CabinRenderer;
@@ -151,4 +153,31 @@ describe('LightingBuilder — studio IBL ownership', () => {
             expect(dashBlock.distanceToPoint(light.position)).toBeGreaterThanOrEqual(0.4);
         }
     });
+
+    it.each(Object.entries(VEHICLES).filter(([, c]) => c.hasSteeringWheel))(
+        '%s: the dash spill does not light the steering wheel harder than the dash',
+        (_type, config) => {
+            // The wheel stands between the driver and the cluster. When the spill sat
+            // ~10 cm off the lower rim, the rim was the brightest thing in the night cabin.
+            const { dashLight } = buildInteriorLighting(new THREE.Scene(), new THREE.Group(), RENDERER, config);
+            const wheel = resolveSteeringWheel(config);
+            const axis = steeringAxis(wheel.tilt);
+            // Rim centreline: a circle about the column axis, spanned by x and the in-plane "up".
+            const centre = new THREE.Vector3(wheel.position.x, wheel.position.y, wheel.position.z);
+            const right = new THREE.Vector3(1, 0, 0);
+            const up = new THREE.Vector3(0, axis.z, -axis.y);
+            let nearest = Infinity;
+            for (let i = 0; i < 72; i++) {
+                const a = (i / 72) * Math.PI * 2;
+                const p = centre.clone()
+                    .addScaledVector(right, Math.cos(a) * wheel.rimRadius)
+                    .addScaledVector(up, Math.sin(a) * wheel.rimRadius);
+                nearest = Math.min(nearest, p.distanceTo(dashLight.position));
+            }
+            const toDash = Math.abs(DASH.face - dashLight.position.z);
+            expect(nearest).toBeGreaterThanOrEqual(0.25);
+            // Inverse-square: the nearest rim point takes at most ~3x the dash face's light.
+            expect((toDash / nearest) ** 2).toBeLessThan(3);
+        },
+    );
 });
