@@ -80,6 +80,7 @@ function createVanityMirrorTslMaterial(
     warmthValue = 0.18,
 ): UniformMaterial<VanityMirrorUniforms> {
     const warmth = uniform(warmthValue);
+    const photoGain = uniform(1);
     const tDiffuse = texture(map);
     const material = overlayMaterial();
     material.colorNode = Fn(() => {
@@ -88,19 +89,21 @@ function createVanityMirrorTslMaterial(
         const sampled = tDiffuse.sample(flipped).rgb;
         const warmed = mix(sampled, sampled.mul(vec3(1.05, 0.98, 0.92)), warmth);
         const edge = smoothstep(float(0.45), float(0.2), distance(vUv, vec2(0.5)));
-        return warmed.mul(mix(float(0.75), float(1.0), edge));
+        return warmed.mul(photoGain).mul(mix(float(0.75), float(1.0), edge));
     })();
     material.opacityNode = float(0.92);
     return withUniforms(material, {
         tDiffuse: tDiffuse,
         warmth: warmth,
+        photoGain: photoGain,
     });
 }
 
 function createRearviewMirrorTslMaterial(): UniformMaterial<RearviewMirrorUniforms> {
-    const nightMode = uniform(0);
+    const glassColor = uniform(new THREE.Vector3());
+    const labelColor = uniform(new THREE.Vector3());
+    const photoGain = uniform(1);
     const rearAvailable = uniform(0);
-    const timeU = uniform(0);
     const rearPan = uniform(0);
     const rearFade = uniform(0);
     const dummy = rearDummyTexture();
@@ -110,16 +113,9 @@ function createRearviewMirrorTslMaterial(): UniformMaterial<RearviewMirrorUnifor
     material.transparent = false;
     material.colorNode = Fn(() => {
         const vUv = uv();
-        const nightGlass = vec3(0.03, 0.06, 0.04);
-        const dayGlass = vec3(0.06, 0.07, 0.09);
-        const glass = mix(dayGlass, nightGlass, step(float(0.5), nightMode)).toVar();
-
         const dist = distance(vUv, vec2(0.5));
         const vignette = float(1.0).sub(smoothstep(float(0.25), float(0.72), dist));
-        glass.assign(glass.mul(mix(float(0.55), float(1.0), vignette)));
-
-        const frost = float(0.02).add(sin(vUv.y.mul(40.0).add(timeU.mul(0.4))).mul(0.015));
-        glass.assign(glass.add(vec3(frost)));
+        const glass = glassColor.mul(mix(float(0.55), float(1.0), vignette)).toVar();
 
         const band = smoothstep(float(0.42), float(0.48), vUv.y).mul(
             float(1.0).sub(smoothstep(float(0.52), float(0.58), vUv.y)),
@@ -127,20 +123,14 @@ function createRearviewMirrorTslMaterial(): UniformMaterial<RearviewMirrorUnifor
         const bandX = smoothstep(float(0.18), float(0.28), vUv.x).mul(
             float(1.0).sub(smoothstep(float(0.72), float(0.82), vUv.x)),
         );
-        const label = band.mul(bandX);
-        const nightLabel = vec3(0.15, 0.45, 0.18);
-        const dayLabel = vec3(0.35, 0.38, 0.42);
-        const labelColor = mix(dayLabel, nightLabel, step(float(0.5), nightMode));
-        glass.assign(mix(glass, labelColor, label.mul(0.85)));
+        glass.assign(mix(glass, labelColor, band.mul(bandX).mul(0.85)));
 
         If(rearAvailable.greaterThan(0.5), () => {
             const rearUv = vec2(float(1.0).sub(vUv.x).add(rearPan), vUv.y);
             const inside = step(vec2(0.0), rearUv).mul(step(rearUv, vec2(1.0)));
             const coverage = inside.x.mul(inside.y);
             const rear = rearTexNode.sample(clamp(rearUv, 0.0, 1.0)).rgb;
-            const dimmed = rear
-                .mul(mix(float(0.92), float(0.42), nightMode))
-                .mul(mix(float(0.6), float(1.0), vignette));
+            const dimmed = rear.mul(photoGain).mul(mix(float(0.6), float(1.0), vignette));
             glass.assign(mix(glass, dimmed, clamp(rearFade, 0.0, 1.0).mul(coverage)));
         });
 
@@ -159,9 +149,10 @@ function createRearviewMirrorTslMaterial(): UniformMaterial<RearviewMirrorUnifor
     };
 
     return withUniforms(material, {
-        nightMode: nightMode,
+        glassColor: glassColor,
+        labelColor: labelColor,
+        photoGain: photoGain,
         rearAvailable: rearAvailable,
-        time: timeU,
         rearTex: rearTexUniform,
         rearPan: rearPan,
         rearFade: rearFade,

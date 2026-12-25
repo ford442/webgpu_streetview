@@ -8,7 +8,8 @@
  *
  * Query: w, h, frames, settle (undrawn light-rig steps before frame 1, default 200), night (0-1), alt (sun altitude, rad), az, dome, hl,
  * rain, vehicle, quality (low|medium|high, default medium), yaw (head yaw, deg, + = look right like
- * Street View), pitch (deg, + = look up).
+ * Street View), pitch (deg, + = look up), pano=1 (give the vanity mirror a daylight canvas, as
+ * the scraped one is), rear=1 (bind a synthetic daylight sample to the rearview glass; no request).
  * Diagnostics: `probe` (emitter attribution over `region=x0,y0,x1,y1` as frame
  * fractions, default the cluster well), `sprites=0` (hide the glow halos for a
  * with/without pair), `glowgain=<n>` (force shader-halo intensity), and
@@ -21,6 +22,7 @@ import { initCarMode, toggleCarMode, updateCarMode } from '/src/car/runtime/life
 import { getState } from '/src/car/runtime/state';
 import { GPU_PROFILES } from '/src/car/interior/performance';
 import type { VehicleType } from '/src/car/VehicleManager';
+import type { RearViewSample } from '/src/car/rearViewFeed';
 import * as THREE from 'three';
 
 const realFetch = window.fetch.bind(window);
@@ -57,6 +59,8 @@ const rain = Number(q.get('rain') ?? 0);
 const vehicle = (q.get('vehicle') ?? 'sedan') as VehicleType;
 const yaw = Number(q.get('yaw') ?? 0);
 const pitch = Number(q.get('pitch') ?? 0);
+const pano = q.get('pano') === '1';
+const rear = q.get('rear') === '1';
 const hideSprites = q.get('sprites') === '0';
 const regionRect = (q.get('region') ?? '0.36,0.52,0.6,0.68').split(',').map(Number) as [number, number, number, number];
 
@@ -79,6 +83,33 @@ function makeEquirect(dark: number): HTMLCanvasElement {
     grad.addColorStop(1, `rgb(${gr})`);
     g.fillStyle = grad;
     g.fillRect(0, 0, 256, 128);
+    return c;
+}
+
+/**
+ * A perspective daylight street, standing in for the scraped canvas and the rear
+ * Static sample. Always daylight: those sources are photographs, whatever `night` is.
+ */
+function makeStreetPhoto(): HTMLCanvasElement {
+    const c = document.createElement('canvas');
+    c.width = 640;
+    c.height = 360;
+    const g = c.getContext('2d')!;
+    const sky = g.createLinearGradient(0, 0, 0, 170);
+    sky.addColorStop(0, 'rgb(96,150,220)');
+    sky.addColorStop(1, 'rgb(205,220,235)');
+    g.fillStyle = sky;
+    g.fillRect(0, 0, 640, 170);
+    g.fillStyle = 'rgb(120,130,95)';
+    g.fillRect(0, 170, 640, 190);
+    g.fillStyle = 'rgb(105,105,108)';
+    g.beginPath();
+    g.moveTo(300, 170); g.lineTo(340, 170); g.lineTo(600, 360); g.lineTo(40, 360);
+    g.fill();
+    g.fillStyle = 'rgb(165,120,95)';
+    g.fillRect(40, 70, 130, 110);
+    g.fillStyle = 'rgb(190,185,170)';
+    g.fillRect(450, 50, 150, 130);
     return c;
 }
 
@@ -129,6 +160,12 @@ async function main() {
     interior.setWeatherIntensity(rain);
     interior.setDomeLight(dome);
     interior.setHeadlights(hl);
+    if (pano) interior.setVanityStreetViewCanvas(makeStreetPhoto());
+    if (rear) {
+        getState()!.mirror.setRearSample({
+            image: makeStreetPhoto() as unknown as RearViewSample['image'], imageHeading: 180, carHeading: 0, fov: 90, cacheKey: 'synthetic', fetchedAt: 0,
+        });
+    }
 
     // The rig lerps ~5% a frame, so 30 rendered frames only reach ~79% of a
     // target. Step it to its resting state first; none of this draws.

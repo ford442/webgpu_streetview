@@ -364,6 +364,7 @@ export class CarInterior implements CarInteriorAssemblyHost {
         this.locationPanel?.setNightGlow(effectiveNight);
         this.centerDisplay?.setNightGlow(effectiveNight);
         this.panoEnvironment.setIntensity(this.lightingManager.getIblIntensity(nightIntensity));
+        this.vanityMirror?.setNightFactor(effectiveNight);
         this.animator?.setNightFactor(effectiveNight);
         this.animator?.setHeadlightsOn(headlightsOn);
     }

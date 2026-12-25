@@ -4,7 +4,7 @@ import { signedHeadingDelta } from './rearViewFeed';
 import type { CabinRenderer } from './interior/createCabinRenderer';
 import { createRearviewMirrorGlslMaterial, type RearviewMirrorUniforms } from '../shaders/rearviewMirrorGlass';
 import { getCabinTslApi } from './interior/cabinTslRegistry';
-import { frameNow } from '../xr/frameClock';
+import { mirrorGlassLook } from './interior/cabinLightingRamps';
 
 /**
  * Duplicated from `createCabinRenderer.ts`'s `isWebGPUCabinRenderer` rather
@@ -16,6 +16,11 @@ import { frameNow } from '../xr/frameClock';
 function isWebGPUCabinRenderer(renderer: CabinRenderer): boolean {
     return (renderer as { isWebGPURenderer?: boolean }).isWebGPURenderer === true;
 }
+
+/** Housing block; the glass is mounted on its front face. */
+const HOUSING = { width: 0.32, height: 0.14, depth: 0.02 } as const;
+/** How far the glass stands proud of the housing (m). At 0 the housing hides it. */
+const GLASS_PROUD = 0.002;
 
 type RearviewMaterial = THREE.Material & { uniforms: RearviewMirrorUniforms };
 
@@ -49,7 +54,6 @@ export class RearviewMirror {
     private mirrorMaterial: RearviewMaterial;
     /** What the mirror meshes actually display — GLSL on WebGL, TSL on WebGPU. */
     private readonly activeMaterial: THREE.Material;
-    private isNightMode: boolean = false;
     private rearAvailable: boolean = false;
 
     // Retained for API parity only — the forward canvas is never sampled.
@@ -75,11 +79,10 @@ export class RearviewMirror {
 
         const mirrorGeo = new THREE.PlaneGeometry(0.28, 0.1);
         this.mirrorPlane = new THREE.Mesh(mirrorGeo, this.activeMaterial);
-        this.mirrorPlane.position.set(0, 1.42, -0.83);
-        this.mirrorPlane.rotation.set(-0.1, 0, 0);
+        this.mirrorPlane.position.set(0, 0, HOUSING.depth / 2 + GLASS_PROUD);
         this.mirrorPlane.name = 'RearviewGlass';
 
-        const frameGeo = new THREE.BoxGeometry(0.32, 0.14, 0.02);
+        const frameGeo = new THREE.BoxGeometry(HOUSING.width, HOUSING.height, HOUSING.depth);
         const frameMat = new THREE.MeshStandardMaterial({
             color: 0x333333,
             roughness: 0.5,
@@ -90,8 +93,10 @@ export class RearviewMirror {
         frame.rotation.set(-0.1, 0, 0);
         frame.name = 'rearviewMirrorFrame';
 
+        // Child of the housing, so one pose places both.
+        frame.add(this.mirrorPlane);
         scene.add(frame);
-        scene.add(this.mirrorPlane);
+        this.setNightFactor(0);
 
         // Renderer kept for API parity with a future rear-facing RT path.
         void this.renderer;
@@ -228,22 +233,25 @@ export class RearviewMirror {
     }
 
     /**
-     * Per-frame tick. Advances the frost animation and keeps a bound rear sample
-     * registered against the live car heading. Never samples the forward canvas.
+     * Per-frame tick. Keeps a bound rear sample registered against the live car
+     * heading. Never samples the forward canvas.
      */
     public update(carHeading: number, _skipFrame: boolean = false): void {
-        const u = this.mirrorMaterial.uniforms.time;
-        if (u) {
-            u.value = frameNow() * 0.001;
-        }
         if (this.rearSample) {
             this.updateOrientation(carHeading, 0);
         }
     }
 
-    public toggleNightMode(): void {
-        this.isNightMode = !this.isNightMode;
-        this.mirrorMaterial.uniforms.nightMode.value = this.isNightMode ? 1.0 : 0.0;
+    /**
+     * 0-1 night the cabin is lit for (`CarInterior.getEffectiveNight`). The glass
+     * is unlit, so the light rig cannot dim it; the side glasses share it.
+     */
+    public setNightFactor(effectiveNight: number): void {
+        const look = mirrorGlassLook(effectiveNight);
+        const u = this.mirrorMaterial.uniforms;
+        u.glassColor.value.set(...look.glass);
+        u.labelColor.value.set(...look.label);
+        u.photoGain.value = look.photoGain;
     }
 
     public getMirrorMesh(): THREE.Mesh {

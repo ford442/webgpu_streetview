@@ -199,6 +199,34 @@ export function iblIntensityFromNight(effectiveNight: number, dayLevel = 1): num
   return dayLevel + (NIGHT_IBL_LEVEL - dayLevel) * n;
 }
 
+export interface MirrorGlassLook {
+  /** Unlit glass with no rear feed behind it. */
+  glass: LinearRgb;
+  /** Dim centre band that marks the feed as unavailable. */
+  label: LinearRgb;
+  /** Scale on photographs shown in a mirror (rear sample, vanity pano). */
+  photoGain: number;
+}
+
+/**
+ * Mirror glass by night factor. The mirrors are unlit shaders, so nothing in
+ * the light rig dims them: whatever this returns is what the driver sees.
+ *
+ * By day the empty glass is smoked, between the housing and the dash face. At
+ * night it sinks to an auto-dimmed near-black with the band barely lifted off
+ * it, well under the cluster. The photographs are always daylight, so they take
+ * a gain that lands them near the graded night road rather than the original.
+ */
+export function mirrorGlassLook(effectiveNight: number): MirrorGlassLook {
+  const n = Math.max(0, Math.min(1, effectiveNight));
+  const mix = (day: number, night: number) => day + (night - day) * n;
+  return {
+    glass: [mix(0.03, 0.0032), mix(0.036, 0.0038), mix(0.045, 0.0048)],
+    label: [mix(0.085, 0.009), mix(0.1, 0.0105), mix(0.12, 0.013)],
+    photoGain: mix(0.92, 0.05),
+  };
+}
+
 /**
  * Accent-trim / button backlight scale.
  * Day: almost off so bezels don't keep a night-cyan wash.
