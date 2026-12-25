@@ -5,6 +5,7 @@ import { CORTIANICS_HUD_EMISSIVE, LAB_MONITOR_EMISSIVE } from './cabinLightingRa
 import { registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
 import { leatherBox } from './leatherTrim';
+import { shadeFromSky } from './skyOcclusion';
 import { CENTER_DISPLAY, CORTIANICS_STRIP, ROLL_MOUNT_BOTTOM } from './centerStackLayout';
 
 export interface CarInteriorVariantResult {
@@ -117,6 +118,7 @@ export class CarInteriorVariantBuilder {
             roughness: 0.3,
             metalness: 0.5,
         });
+        shadeFromSky(barMat, 'console', this.vehicleConfig.hasRoof);
         const bar = new THREE.Mesh(barGeo, barMat);
         bar.position.set(0, 0.65, 0.4);
         this.interiorGroup.add(bar);

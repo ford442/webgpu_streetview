@@ -18,6 +18,13 @@ export interface InteriorLights {
   sunLight: THREE.DirectionalLight;
 }
 
+/**
+ * Window fills, mirrored in x: level with the door top, inboard of it. At (0.9, 1.05) they sat 4 cm off the door's soft-touch
+ * insert (face x 0.94, top y 1.075) and burned a white spot into it by day.
+ * No higher than this: from y 1.14 up they glint in the windshield above the dash.
+ */
+const WINDOW_FILL = { x: 0.7, y: 1.06, z: -0.1 } as const;
+
 export interface InteriorLightingOptions {
   quality?: 'high' | 'medium' | 'low';
 }
@@ -125,11 +132,11 @@ export function buildInteriorLighting(
   let rightWindowLight: THREE.PointLight | undefined;
   if (quality !== 'low') {
     leftWindowLight = new THREE.PointLight(0xfff0dc, 0.1, 2.6, 2);
-    leftWindowLight.position.set(-0.9, 1.05, -0.1);
+    leftWindowLight.position.set(-WINDOW_FILL.x, WINDOW_FILL.y, WINDOW_FILL.z);
     interiorGroup.add(leftWindowLight);
 
     rightWindowLight = new THREE.PointLight(0xfff0dc, 0.07, 2.6, 2);
-    rightWindowLight.position.set(0.9, 1.05, -0.1);
+    rightWindowLight.position.set(WINDOW_FILL.x, WINDOW_FILL.y, WINDOW_FILL.z);
     interiorGroup.add(rightWindowLight);
   }
 

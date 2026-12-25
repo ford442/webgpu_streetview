@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { type VehicleConfig } from '../VehicleManager';
 import { createGlassMaterial } from './glassMaterial';
 import { type CabinGlowSprite } from './CabinEmitterGlow';
+import { shadeFromSky } from './skyOcclusion';
 import { applyHeadlinerBounce, buildDomeLamp, buildHeaderLamp } from './CabinDomeLamp';
 
 /** Half height of the dome switch tile; its top face touches the headliner. */
@@ -78,9 +79,9 @@ export class CarInteriorShellBuilder {
             color: 0x141414,
             roughness: 0.97,
             metalness: 0.0,
-            envMapIntensity: 0.05,
             side: THREE.DoubleSide,
         });
+        shadeFromSky(floorMat, 'footwell', this.vehicleConfig.hasRoof);
         const floor = new THREE.Mesh(floorGeo, floorMat);
         floor.rotation.set(-Math.PI / 2, 0, 0);
         floor.position.set(0, 0.35, 0);
@@ -101,6 +102,7 @@ export class CarInteriorShellBuilder {
             roughness: 0.95,
             metalness: 0.0,
         });
+        shadeFromSky(trimMat, 'footwell', this.vehicleConfig.hasRoof);
         const { floorY, sillTop, doorFront, front, rear, halfW, top } = LOWER_BODY;
         const panel = (name: string, w: number, h: number, d: number, x: number, y: number, z: number) => {
             const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), trimMat);
@@ -130,6 +132,7 @@ export class CarInteriorShellBuilder {
             roughness: 0.85,
             metalness: 0.0,
         });
+        shadeFromSky(matMaterial, 'footwell', this.vehicleConfig.hasRoof);
 
         const driverMatShape = new THREE.Shape();
         driverMatShape.moveTo(-0.42, 0.05);
