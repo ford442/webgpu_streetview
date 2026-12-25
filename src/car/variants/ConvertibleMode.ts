@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { WindParticleSystem } from './convertible/WindParticleSystem';
 import type { VehicleType } from '../VehicleManager';
+import { CONVERTIBLE_POD } from '../interior/centerStackLayout';
 
 /**
  * ConvertibleState - Interface for managing convertible vehicle state
@@ -144,9 +145,9 @@ export class SportDashboard {
     this.sportElements.add(console);
 
     // Sport gauge pod (triple gauge setup)
-    const podGeo = new THREE.BoxGeometry(0.4, 0.15, 0.15);
+    const podGeo = new THREE.BoxGeometry(CONVERTIBLE_POD.w, CONVERTIBLE_POD.h, 0.15);
     const pod = new THREE.Mesh(podGeo, carbonMat);
-    pod.position.set(0.5, 0.98, -0.8);
+    pod.position.set(CONVERTIBLE_POD.x, CONVERTIBLE_POD.y, -0.8);
     pod.rotation.x = -0.1;
     this.sportElements.add(pod);
 
@@ -160,7 +161,7 @@ export class SportDashboard {
 
     for (let i = 0; i < 3; i++) {
       const gauge = new THREE.Mesh(gaugeGeo, gaugeMat);
-      gauge.position.set(0.4 + i * 0.1, 0.98, -0.72);
+      gauge.position.set(CONVERTIBLE_POD.x + (i - 1) * 0.1, CONVERTIBLE_POD.y, -0.72);
       this.sportElements.add(gauge);
     }
 

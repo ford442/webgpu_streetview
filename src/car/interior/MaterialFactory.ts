@@ -332,7 +332,8 @@ export function createMaterials(
     : dashboardColors[config.theme] ?? dashboardColors.dark!;
 
   // Soft-touch dash: near-dielectric with a faint sheen so grazing light
-  // picks up the matte-plastic look; clinical theme reads as hard gloss.
+  // picks up the matte-plastic look; the clinical theme is a smoother satin. Not gloss:
+  // a flat gloss dash mirrors the dash spill light as a blown-out white disc.
   // Clearcoat + IBL intensity let the pano and cluster actually highlight
   // the dash instead of reading as unlit boxes.
   const dashboard = new THREE.MeshPhysicalMaterial({
@@ -342,10 +343,10 @@ export function createMaterials(
     normalScale: new THREE.Vector2(0.4, 0.4),
     // Soft-touch, not chalk: roughness high enough to kill mirror highlights,
     // clearcoat low enough that the pano and cluster still catch the top.
-    roughness: clinical ? 0.26 : 0.56,
+    roughness: clinical ? 0.46 : 0.56,
     metalness: clinical ? 0.08 : 0.04,
-    clearcoat: clinical ? 0.75 : 0.34,
-    clearcoatRoughness: clinical ? 0.14 : 0.36,
+    clearcoat: clinical ? 0.4 : 0.34,
+    clearcoatRoughness: clinical ? 0.4 : 0.36,
     sheen: clinical ? 0 : 0.16,
     sheenRoughness: 0.7,
     sheenColor: new THREE.Color(clinical ? 0xd5dee6 : 0x5c5c62),

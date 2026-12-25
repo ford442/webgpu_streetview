@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type PanoLocationInfo, headingToCompass } from '../../services/maps/panoLocation';
 import { CONTENT_MAP_EMISSIVE, locationPanelGlowFromNight } from './cabinLightingRamps';
+import { LOCATION_PANEL } from './centerStackLayout';
 
 /**
  * LocationPanel
@@ -51,16 +52,14 @@ export class LocationPanel {
       emissiveMap: this.texture,
       roughness: 0.28,
       metalness: 0.15,
-      transparent: true,
-      opacity: 0.95,
-      side: THREE.DoubleSide,
     });
 
-    // 2:1 plane to match the 512×256 texture, seated on the centre dash.
-    const geo = new THREE.PlaneGeometry(0.34, 0.17);
+    // 2:1 plane to match the 512×256 texture, flush with the face of its trim frame
+    // (CarInteriorDashboardBuilder). Opaque: a screen hides what is behind it.
+    const geo = new THREE.PlaneGeometry(LOCATION_PANEL.w, LOCATION_PANEL.h);
     this.mesh = new THREE.Mesh(geo, this.material);
-    this.mesh.position.set(0.06, 0.86, -0.7);
-    this.mesh.rotation.set(-0.22, 0, 0);
+    this.mesh.name = 'locationPanel';
+    this.mesh.position.set(LOCATION_PANEL.x, LOCATION_PANEL.y, -0.729);
 
     this.render(true);
   }
