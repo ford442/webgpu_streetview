@@ -26,6 +26,10 @@ const PAGES: DisplayPage[] = ['nav', 'media', 'trip'];
  *
  * Redraws are throttled to ~8 Hz and skipped entirely when the rendered
  * content hash hasn't changed (static page, no animation running).
+ *
+ * At Low the same screen runs lean: no glass overlay, a 2 Hz redraw cap and a
+ * still equalizer. It replaces a blank slab, so it stays, but it costs one lit
+ * plane, the accent frame and an occasional upload.
  */
 export class CenterDisplay {
     readonly group: THREE.Group;
@@ -58,9 +62,12 @@ export class CenterDisplay {
     private static readonly W = 512;
     private static readonly H = 320;
     private static readonly REDRAW_INTERVAL = 0.125;
+    private static readonly LOW_REDRAW_INTERVAL = 0.5;
+    private readonly lean: boolean;
 
     constructor(vehicleConfig: VehicleConfig, gpuProfileName: string) {
         this.accent = vehicleConfig.accentColor || '#00ffcc';
+        this.lean = gpuProfileName === 'low';
         this.group = new THREE.Group();
 
         this.canvas = document.createElement('canvas');
@@ -88,6 +95,24 @@ export class CenterDisplay {
         this.screenMesh.name = 'centerDisplayScreen';
         this.group.add(this.screenMesh);
 
+        if (!this.lean) this.addGlassCover();
+
+        // Accent frame hugging the screen: the "inner glow" between the
+        // screen edge and the dashboard bezel.
+        const frameShape = CenterDisplay.roundedRect(0.288, 0.188, 0.012);
+        frameShape.holes.push(new THREE.Path(CenterDisplay.roundedRect(0.276, 0.176, 0.008).getPoints(10)));
+        const frame = new THREE.Mesh(
+            new THREE.ShapeGeometry(frameShape),
+            createAccentMaterial(vehicleConfig, DISPLAY_FRAME_GLOW)
+        );
+        frame.position.z = 0.002;
+        this.group.add(frame);
+
+        this.group.position.set(CENTER_DISPLAY.x, CENTER_DISPLAY.y, -0.726);
+        this.render(true);
+    }
+
+    private addGlassCover(): void {
         // Glass cover: clearcoat + envMap → panorama reflections with
         // Fresnel edge falloff on top of the emissive content. Black, because
         // clear glass only reflects: a pale diffuse colour here caught every
@@ -106,20 +131,6 @@ export class CenterDisplay {
         const glass = new THREE.Mesh(CenterDisplay.curvedPlane(0.272, 0.172, 0.005), glassMat);
         glass.position.z = 0.003;
         this.group.add(glass);
-
-        // Accent frame hugging the screen: the "inner glow" between the
-        // screen edge and the dashboard bezel.
-        const frameShape = CenterDisplay.roundedRect(0.288, 0.188, 0.012);
-        frameShape.holes.push(new THREE.Path(CenterDisplay.roundedRect(0.276, 0.176, 0.008).getPoints(10)));
-        const frame = new THREE.Mesh(
-            new THREE.ShapeGeometry(frameShape),
-            createAccentMaterial(vehicleConfig, DISPLAY_FRAME_GLOW)
-        );
-        frame.position.z = 0.002;
-        this.group.add(frame);
-
-        this.group.position.set(CENTER_DISPLAY.x, CENTER_DISPLAY.y, -0.726);
-        this.render(true);
     }
 
     /** Plane with a gentle horizontal bulge toward +Z. */
@@ -219,7 +230,7 @@ export class CenterDisplay {
             this.driveTimeS += clamped;
         }
         this.sinceDraw += clamped;
-        if (this.sinceDraw >= CenterDisplay.REDRAW_INTERVAL) {
+        if (this.sinceDraw >= (this.lean ? CenterDisplay.LOW_REDRAW_INTERVAL : CenterDisplay.REDRAW_INTERVAL)) {
             this.sinceDraw = 0;
             this.render();
         }
@@ -243,7 +254,7 @@ export class CenterDisplay {
             case 'media':
                 // Animated while playing → unique key every throttled frame.
                 return ['media', this.mediaName, this.mediaTags,
-                    this.mediaPlaying ? this.clock.toFixed(2) : 'off'].join('|');
+                    this.mediaPlaying ? this.eqPhase().toFixed(2) : 'off'].join('|');
             case 'trip':
                 if (this.guidance) {
                     const g = this.guidance;
@@ -499,6 +510,11 @@ export class CenterDisplay {
         this.glowText(`${headingToCompass(this.headingDeg)} ${Math.round(this.headingDeg)}°`, W / 2, ribbonY + 62, 22, 'center');
     }
 
+    /** Equalizer time; frozen at Low, so playing media does not upload the canvas forever. */
+    private eqPhase(): number {
+        return this.lean ? 0 : this.clock;
+    }
+
     private renderMedia(): void {
         const ctx = this.ctx;
         const W = CenterDisplay.W;
@@ -517,11 +533,12 @@ export class CenterDisplay {
 
         // Equaliser bars: pseudo-random but deterministic per bar + time.
         const bars = 24;
+        const phase = this.eqPhase();
         const barW = (W - 76) / bars;
         const baseY = H - 52;
         for (let i = 0; i < bars; i++) {
             const level = this.mediaPlaying
-                ? 0.18 + 0.82 * Math.abs(Math.sin(this.clock * (2.1 + (i % 7) * 0.63) + i * 1.7))
+                ? 0.18 + 0.82 * Math.abs(Math.sin(phase * (2.1 + (i % 7) * 0.63) + i * 1.7))
                 : 0.06;
             const h = level * 96;
             const g = ctx.createLinearGradient(0, baseY - h, 0, baseY);

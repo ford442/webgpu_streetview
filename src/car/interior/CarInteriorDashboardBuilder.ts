@@ -45,6 +45,14 @@ export function dashClusterNotch(layout: ReturnType<typeof resolveGaugeLayout>):
     };
 }
 
+const CLUSTER_WELL_DEPTH = 0.04;
+/**
+ * How far the well's face sits behind the dials. They used to share one plane,
+ * and in the sedan the well won the depth test: the lit numerals were hidden
+ * and only the gauge cover showed, as two flat grey discs.
+ */
+const CLUSTER_WELL_RECESS = 0.004;
+
 export class CarInteriorDashboardBuilder {
     /** Radial/tubular segment counts scale with quality tier. */
     private readonly segments: number;
@@ -106,8 +114,13 @@ export class CarInteriorDashboardBuilder {
             Math.abs(gaugeLayout.tacho.x - gaugeLayout.speed.x) + gaugeLayout.dialRadius * 2 + 0.06;
         const clusterH = gaugeLayout.dialRadius * 2 + 0.06;
         const clusterCx = (gaugeLayout.speed.x + gaugeLayout.tacho.x) / 2;
-        const cluster = new THREE.Mesh(new THREE.BoxGeometry(clusterW, clusterH, 0.04), clusterMat);
-        cluster.position.set(clusterCx, gaugeLayout.speed.y, gaugeLayout.speed.z - 0.02);
+        const cluster = new THREE.Mesh(new THREE.BoxGeometry(clusterW, clusterH, CLUSTER_WELL_DEPTH), clusterMat);
+        cluster.name = 'clusterWell';
+        cluster.position.set(
+            clusterCx,
+            gaugeLayout.speed.y,
+            gaugeLayout.speed.z - CLUSTER_WELL_RECESS - CLUSTER_WELL_DEPTH / 2,
+        );
         this.interiorGroup.add(cluster);
 
         const displayMat = new THREE.MeshStandardMaterial({

@@ -1180,6 +1180,8 @@ Run this after touching `RearviewMirror.ts`, `rearViewFeed.ts`, `useRearViewFeed
    - **Pass**: scene reads as night but road + cabin UI remain readable; headlights clearly lift the forward road; not crushed near-black.
    - Look at the side, rearview and visor vanity mirrors: their glass dims with the cabin and none of them outshines the cluster (their photographs are always daylight).
    - Dome on, look up: a warm lens with a dark bezel, a soft halo on the headliner behind it, and the headliner lifted out of black but still darker than the view outside. Dome off: only the unlit fixture. Convertible: twin map lamps on the windshield header light up instead, with the switch between them; nothing hangs in the sky.
+   - Dials: numerals and ticks are legible in every vehicle with gauges, at every quality tier; two flat grey discs mean something is in front of (or level with) the dial faces.
+   - Low quality (`?quality=low`): the dials and needles follow the night ramp and the infotainment screen is live. No halos, breathing, clock or location panel at this tier.
    - Repeat with WebGPU default + `?weather=compute` — both live paths should stay in the same ballpark.
 
 5. **Snow / rain fall direction (`?effect=weather`)**
