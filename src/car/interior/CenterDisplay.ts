@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { type PanoLocationInfo, headingToCompass } from '../../services/maps/panoLocation';
 import { createAccentMaterial } from './MaterialFactory';
 import { centerDisplayGlowFromNight } from './cabinLightingRamps';
+import { CENTER_DISPLAY } from './centerStackLayout';
 import { type VehicleConfig } from '../VehicleManager';
 import {
     formatEta,
@@ -88,9 +89,11 @@ export class CenterDisplay {
         this.group.add(this.screenMesh);
 
         // Glass cover: clearcoat + envMap → panorama reflections with
-        // Fresnel edge falloff on top of the emissive content.
+        // Fresnel edge falloff on top of the emissive content. Black, because
+        // clear glass only reflects: a pale diffuse colour here caught every
+        // cabin light and laid a grey veil over the screen, day and night.
         const glassMat = new THREE.MeshPhysicalMaterial({
-            color: 0xcfe0ea,
+            color: 0x000000,
             metalness: 0,
             roughness: 0.05,
             transparent: true,
@@ -115,9 +118,7 @@ export class CenterDisplay {
         frame.position.z = 0.002;
         this.group.add(frame);
 
-        // Slightly below the housing centre: the dash-top roll overhangs
-        // y≈1.0 at this depth and would clip the top row of the panel.
-        this.group.position.set(0.15, 0.925, -0.726);
+        this.group.position.set(CENTER_DISPLAY.x, CENTER_DISPLAY.y, -0.726);
         this.render(true);
     }
 

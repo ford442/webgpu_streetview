@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { type VehicleConfig, vehicleGlowColor } from '../VehicleManager';
 import { createCabinGlowSprite, type CabinGlowSprite } from './CabinEmitterGlow';
-import { LAB_MONITOR_EMISSIVE } from './cabinLightingRamps';
+import { CORTIANICS_HUD_EMISSIVE, LAB_MONITOR_EMISSIVE } from './cabinLightingRamps';
 import { registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
+import { CENTER_DISPLAY, CORTIANICS_STRIP, ROLL_MOUNT_BOTTOM } from './centerStackLayout';
 
 export interface CarInteriorVariantResult {
     glowSprites: CabinGlowSprite[];
@@ -51,7 +52,11 @@ export class CarInteriorVariantBuilder {
     private buildLabFeatures(): CarInteriorVariantResult {
         const glowSprites: CabinGlowSprite[] = [];
         const glowHex = parseInt(vehicleGlowColor(this.vehicleConfig).replace('#', '0x'));
-        const monitorGeo = new THREE.BoxGeometry(0.4, 0.25, 0.05);
+        // Mounted on the face of the dash roll, clear of the infotainment screen
+        // below. Their top edge stays under the roll's (y 1.15), off the road.
+        const monitorH = 0.125;
+        const monitorY = ROLL_MOUNT_BOTTOM + monitorH / 2;
+        const monitorGeo = new THREE.BoxGeometry(0.4, monitorH, 0.05);
         // Standby screens: a faint teal backlight, not a lit panel. The faces
         // are blank and span half the dash, so anything stronger out-shines
         // the cluster at night (the center-display ramp still lifts them).
@@ -65,8 +70,8 @@ export class CarInteriorVariantBuilder {
         });
 
         const monitorPositions: Array<[number, number, number]> = [
-            [0.2, 1.0, -0.72],
-            [-0.2, 1.0, -0.72],
+            [0.2, monitorY, -0.72],
+            [-0.2, monitorY, -0.72],
         ];
         for (const [x, y, z] of monitorPositions) {
             const monitor = new THREE.Mesh(monitorGeo, monitorMat);
@@ -79,7 +84,7 @@ export class CarInteriorVariantBuilder {
                     kind: 'cluster',
                     color: glowHex,
                     width: 0.44,
-                    height: 0.28,
+                    height: monitorH + 0.03,
                     useShader: this.quality === 'high',
                     reducedMotion: this.reducedMotion,
                 });
@@ -183,14 +188,17 @@ export class CarInteriorVariantBuilder {
         // ramp take it to full brightness at night.
         const hudMat = new THREE.MeshStandardMaterial({
             color: 0x10151c,
-            emissive: 0x5a7f8a,
+            emissive: CORTIANICS_HUD_EMISSIVE,
             emissiveIntensity: 0.24,
             roughness: 0.28,
             metalness: 0.62,
         });
-        const hud = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.085, 0.045), hudMat);
+        // A slim bar floating in front of the dash roll. It has no content, so it
+        // must not cover the infotainment screen, which does.
+        const hudH = 0.028;
+        const hud = new THREE.Mesh(new THREE.BoxGeometry(0.3, hudH, 0.02), hudMat);
         hud.name = 'CortianicsCenterHud';
-        hud.position.set(0.18, 0.995, -0.74);
+        hud.position.set(CENTER_DISPLAY.x, ROLL_MOUNT_BOTTOM + hudH / 2, -0.69);
         this.interiorGroup.add(hud);
 
         // Accent trim: joins the cabin glow registry so the red strip fades to a
@@ -203,21 +211,22 @@ export class CarInteriorVariantBuilder {
             roughness: 0.35,
             metalness: 0.2,
         });
-        registerGlowMaterial(ambientStripMat, 0.45);
-        const ambientStrip = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.018, 0.02), ambientStripMat);
+        registerGlowMaterial(ambientStripMat, 0.3);
+        const ambientStrip = new THREE.Mesh(new THREE.BoxGeometry(CORTIANICS_STRIP.w, CORTIANICS_STRIP.h, 0.02), ambientStripMat);
         ambientStrip.name = 'CortianicsAmbientStrip';
-        ambientStrip.position.set(0.18, 0.93, -0.76);
+        // 1 cm proud of the dash face (z -0.75); flush with it, the two z-fought.
+        ambientStrip.position.set(CORTIANICS_STRIP.x, CORTIANICS_STRIP.y, -0.75);
         this.interiorGroup.add(ambientStrip);
 
         const clusterGlow = createCabinGlowSprite({
             kind: 'cluster',
             color: glowHex,
-            width: 1.4,
+            width: CORTIANICS_STRIP.w,
             height: 0.08,
             useShader: this.quality === 'high',
             reducedMotion: this.reducedMotion,
         });
-        clusterGlow.mesh.position.set(0.18, 0.94, -0.755);
+        clusterGlow.mesh.position.set(CORTIANICS_STRIP.x, CORTIANICS_STRIP.y, -0.739);
         this.interiorGroup.add(clusterGlow.mesh);
 
         return { glowSprites: [clusterGlow], auxDisplayMats: [hudMat] };

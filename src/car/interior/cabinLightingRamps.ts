@@ -99,6 +99,16 @@ export const CLUSTER_WELL_EMISSIVE = 0x10120e;
 /** Housing behind the infotainment screen. The live screen is the emitter. */
 export const DISPLAY_HOUSING_EMISSIVE = 0x0e1012;
 
+/** Cortianics HUD bar: blank like the lab monitors, so it idles under the cluster too. */
+export const CORTIANICS_HUD_EMISSIVE = 0x2c3f45;
+
+/**
+ * Base backlight of the centre-stack button caps (`cabinGlowScale` multiplies
+ * it). The whole cap emits, not a legend on it, so it has to stay a dim amber
+ * lift: at 0.28 the bank was the brightest thing in the night cabin.
+ */
+export const BUTTON_BACKLIGHT = 0.06;
+
 /** Science-lab monitor face: blank standby screens, dark enough to sit under the cluster rings. */
 export const LAB_MONITOR_EMISSIVE = 0x05262b;
 

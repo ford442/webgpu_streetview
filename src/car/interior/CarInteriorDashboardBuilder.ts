@@ -3,9 +3,21 @@ import { type VehicleConfig, vehicleGlowColor } from '../VehicleManager';
 import { resolveGaugeLayout } from '../vehicleLayout';
 import { type GeometryFactory } from './GeometryFactory';
 import { type LODManager } from './LODManager';
-import { CLUSTER_WELL_EMISSIVE, DISPLAY_HOUSING_EMISSIVE } from './cabinLightingRamps';
+import { BUTTON_BACKLIGHT, CLUSTER_WELL_EMISSIVE, DISPLAY_HOUSING_EMISSIVE } from './cabinLightingRamps';
 import { createAccentMaterial, registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
+import {
+    BUTTON_BANK,
+    CENTER_DISPLAY,
+    CENTER_DISPLAY_BORDER,
+    CLIMATE_KNOBS,
+    DASH_VENTS,
+    HAZARD_BUTTON,
+    LOCATION_PANEL,
+    LOCATION_PANEL_BORDER,
+    START_BUTTON,
+    VENT_BORDER,
+} from './centerStackLayout';
 import { createCabinGlowSprite, type CabinGlowSprite } from './CabinEmitterGlow';
 
 /** Main dash block extents, car-body space (metres). */
@@ -105,8 +117,8 @@ export class CarInteriorDashboardBuilder {
             roughness: 0.62,
             metalness: 0.02,
         });
-        const display = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.2, 0.02), displayMat);
-        display.position.set(0.15, 0.925, -0.74);
+        const display = new THREE.Mesh(new THREE.BoxGeometry(CENTER_DISPLAY.w, CENTER_DISPLAY.h, 0.02), displayMat);
+        display.position.set(CENTER_DISPLAY.x, CENTER_DISPLAY.y, -0.74);
         this.interiorGroup.add(display);
 
         const glowSprites: CabinGlowSprite[] = [];
@@ -122,9 +134,19 @@ export class CarInteriorDashboardBuilder {
             clusterBezel.position.set(clusterCx, gaugeLayout.speed.y, gaugeLayout.speed.z - 0.016);
             this.interiorGroup.add(clusterBezel);
 
-            const displayBezel = new THREE.Mesh(this.makeBezelFrameGeometry(0.34, 0.24, 0.025), this.materials.dashboard);
-            displayBezel.position.set(0.15, 0.925, -0.741);
-            this.interiorGroup.add(displayBezel);
+            // Both centre screens sit in the dash behind a trim frame.
+            const screenFrames = [
+                [CENTER_DISPLAY, CENTER_DISPLAY_BORDER, -0.741],
+                [LOCATION_PANEL, LOCATION_PANEL_BORDER, -0.746],
+            ] as const;
+            for (const [rect, border, z] of screenFrames) {
+                const frame = new THREE.Mesh(
+                    this.makeBezelFrameGeometry(rect.w + border * 2, rect.h + border * 2, border),
+                    this.materials.dashboard,
+                );
+                frame.position.set(rect.x, rect.y, z);
+                this.interiorGroup.add(frame);
+            }
 
             const stripMat = createAccentMaterial(this.vehicleConfig, 0.25);
             const trim = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.008, 0.012), stripMat);
@@ -201,11 +223,6 @@ export class CarInteriorDashboardBuilder {
 
         // Air vents: dark recessed housing, chrome surround, horizontal slats.
         const ventHousingMat = new THREE.MeshPhysicalMaterial({ color: 0x0c0c0c, roughness: 0.85, metalness: 0.05 });
-        const ventPositions: Array<{ x: number; w: number; h: number }> = [
-            { x: -0.7, w: 0.12, h: 0.08 },
-            { x: 0.7, w: 0.12, h: 0.08 },
-            { x: 0.55, w: 0.15, h: 0.06 },
-        ];
 
         const slatGeo = gf.getBox(0.11, 0.006, 0.006);
         const slatMat = new THREE.MeshPhysicalMaterial({
@@ -220,18 +237,18 @@ export class CarInteriorDashboardBuilder {
         this.interiorGroup.add(slatBatch);
 
         const dummy = new THREE.Object3D();
-        for (const vent of ventPositions) {
+        for (const vent of DASH_VENTS) {
             const housing = new THREE.Mesh(gf.getBox(vent.w, vent.h, 0.03), ventHousingMat);
-            housing.position.set(vent.x, 0.95, -0.75);
+            housing.position.set(vent.x, vent.y, -0.75);
             this.interiorGroup.add(housing);
 
-            const surround = new THREE.Mesh(this.makeBezelFrameGeometry(vent.w + 0.02, vent.h + 0.02, 0.008), chrome);
-            surround.position.set(vent.x, 0.95, -0.745);
+            const surround = new THREE.Mesh(this.makeBezelFrameGeometry(vent.w + VENT_BORDER * 2, vent.h + VENT_BORDER * 2, 0.008), chrome);
+            surround.position.set(vent.x, vent.y, -0.745);
             this.interiorGroup.add(surround);
 
             const slatCount = 4;
             for (let i = 0; i < slatCount; i++) {
-                const y = 0.95 - vent.h / 2 + (vent.h / (slatCount + 1)) * (i + 1);
+                const y = vent.y - vent.h / 2 + (vent.h / (slatCount + 1)) * (i + 1);
                 dummy.position.set(vent.x, y, -0.735);
                 dummy.rotation.set(-0.25, 0, 0);
                 dummy.scale.set(vent.w / 0.12, 1, 1);
@@ -266,13 +283,14 @@ export class CarInteriorDashboardBuilder {
         const indicatorBatch = this.lodManager.getBatch('indicators')!;
         this.interiorGroup.add(indicatorBatch);
 
-        for (let i = 0; i < 3; i++) {
-            dummy.position.set(0.45 + i * 0.06, 0.85, -0.72);
+        for (let i = 0; i < CLIMATE_KNOBS.count; i++) {
+            const knobX = CLIMATE_KNOBS.x0 + i * CLIMATE_KNOBS.pitch;
+            dummy.position.set(knobX, CLIMATE_KNOBS.y, -0.72);
             dummy.updateMatrix();
             this.lodManager.addInstance('knobs', dummy.matrix);
             this.lodManager.addInstance('knobCollars', dummy.matrix);
 
-            dummy.position.set(0.45 + i * 0.06, 0.85, -0.715);
+            dummy.position.set(knobX, CLIMATE_KNOBS.y, -0.715);
             dummy.updateMatrix();
             this.lodManager.addInstance('indicators', dummy.matrix);
         }
@@ -290,18 +308,18 @@ export class CarInteriorDashboardBuilder {
         registerGlowMaterial(hazardMat, 0.3);
         const hazardBtn = new THREE.Mesh(hazardGeo, hazardMat);
         hazardBtn.name = 'hazardBtn';
-        hazardBtn.position.set(0.35, 0.85, -0.72);
+        hazardBtn.position.set(HAZARD_BUTTON.x, HAZARD_BUTTON.y, -0.72);
         this.interiorGroup.add(hazardBtn);
 
         const hazardSymbolGeo = new THREE.ConeGeometry(0.008, 0.012, 3);
         const hazardSymbolMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
         const hazardSymbol = new THREE.Mesh(hazardSymbolGeo, hazardSymbolMat);
         hazardSymbol.rotation.x = Math.PI;
-        hazardSymbol.position.set(0.35, 0.85, -0.715);
+        hazardSymbol.position.set(HAZARD_BUTTON.x, HAZARD_BUTTON.y, -0.715);
         this.interiorGroup.add(hazardSymbol);
 
         // Center-stack button bank: extruded caps with depth and chamfers.
-        const btnGeo = this.makeButtonGeometry(0.03, 0.015);
+        const btnGeo = this.makeButtonGeometry(BUTTON_BANK.w, BUTTON_BANK.h);
         const btnMat = new THREE.MeshPhysicalMaterial({
             color: 0x3a3a3a,
             roughness: 0.55,
@@ -309,14 +327,19 @@ export class CarInteriorDashboardBuilder {
             clearcoat: 0.35,
             clearcoatRoughness: 0.4,
             emissive: 0xffb060,
-            emissiveIntensity: 0.28,
+            emissiveIntensity: BUTTON_BACKLIGHT,
         });
-        registerGlowMaterial(btnMat, 0.28);
+        btnMat.name = 'dashButtonCap';
+        registerGlowMaterial(btnMat, BUTTON_BACKLIGHT);
 
-        for (let row = 0; row < 2; row++) {
-            for (let col = 0; col < 4; col++) {
+        for (let row = 0; row < BUTTON_BANK.rows; row++) {
+            for (let col = 0; col < BUTTON_BANK.cols; col++) {
                 const btn = new THREE.Mesh(btnGeo, btnMat);
-                btn.position.set(0.05 + col * 0.035, 0.82 - row * 0.02, -0.722);
+                btn.position.set(
+                    BUTTON_BANK.x0 + col * BUTTON_BANK.pitchX,
+                    BUTTON_BANK.y0 - row * BUTTON_BANK.pitchY,
+                    -0.722,
+                );
                 this.interiorGroup.add(btn);
                 this.lodManager.registerDetail(btn);
             }
@@ -334,12 +357,12 @@ export class CarInteriorDashboardBuilder {
         });
         registerGlowMaterial(startBtnMat, 0.32);
         const startBtn = new THREE.Mesh(startBtnGeo, startBtnMat);
-        startBtn.position.set(0.0, 0.82, -0.72);
+        startBtn.position.set(START_BUTTON.x, START_BUTTON.y, -0.72);
         this.interiorGroup.add(startBtn);
 
         const startRingGeo = new THREE.TorusGeometry(0.02, 0.003, 12, this.segments);
         const startRing = new THREE.Mesh(startRingGeo, chrome);
-        startRing.position.set(0.0, 0.82, -0.715);
+        startRing.position.set(START_BUTTON.x, START_BUTTON.y, -0.715);
         this.interiorGroup.add(startRing);
     }
 }

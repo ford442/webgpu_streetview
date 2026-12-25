@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { PanoLocationInfo } from '../../services/maps/panoLocation';
 import { CONTENT_MAP_EMISSIVE } from './cabinLightingRamps';
+import { DASH_CLOCK } from './centerStackLayout';
 import { getZonedClock } from '../../services/geo/localTime';
 import { preloadTimeZoneLookup, resolveTimeZone } from '../../services/geo/panoTimeZone';
 
@@ -68,8 +69,8 @@ export class DigitalClock {
       side: THREE.DoubleSide,
     });
 
-    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.072), this.material);
-    this.mesh.position.set(0.42, 0.91, -0.732);
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(DASH_CLOCK.w, DASH_CLOCK.h), this.material);
+    this.mesh.position.set(DASH_CLOCK.x, DASH_CLOCK.y, -0.732);
     this.mesh.rotation.set(-0.18, 0, 0);
 
     // Warm the zone-lookup chunk so it is ready before the first pano arrives.
