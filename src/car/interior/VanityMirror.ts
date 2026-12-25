@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { CabinRenderer } from './createCabinRenderer';
 import { createVanityMirrorGlslMaterial, type VanityMirrorUniforms } from '../../shaders/vanityMirror';
 import { getCabinTslApi } from './cabinTslRegistry';
+import { mirrorGlassLook } from './cabinLightingRamps';
 
 /**
  * Duplicated from `createCabinRenderer.ts`'s `isWebGPUCabinRenderer` rather
@@ -46,6 +47,8 @@ export class VanityMirror {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
+      // Encoded, so the crop keeps its 8-bit shadows and decodes on sample.
+      colorSpace: THREE.SRGBColorSpace,
     });
 
     const webgpu = isWebGPUCabinRenderer(renderer);
@@ -80,6 +83,7 @@ export class VanityMirror {
       this.streetViewTexture = new THREE.CanvasTexture(canvas);
       this.streetViewTexture.minFilter = THREE.LinearFilter;
       this.streetViewTexture.magFilter = THREE.LinearFilter;
+      this.streetViewTexture.colorSpace = THREE.SRGBColorSpace;
       this.streetViewTexture.wrapS = THREE.RepeatWrapping;
       this.streetViewTexture.repeat.set(-0.35, 0.42);
       this.mirrorScreenMat.map = this.streetViewTexture;
@@ -87,6 +91,11 @@ export class VanityMirror {
       this.streetViewTexture.image = canvas;
       this.streetViewTexture.needsUpdate = true;
     }
+  }
+
+  /** 0-1 effective night: the pano canvas is daylight, so the crop dims with the cabin. */
+  setNightFactor(effectiveNight: number): void {
+    this.mirrorMaterial.uniforms.photoGain.value = mirrorGlassLook(effectiveNight).photoGain;
   }
 
   /** Vanity shows a forward-down slice of the pano (driver-facing reflection illusion). */

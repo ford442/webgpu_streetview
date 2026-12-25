@@ -748,7 +748,7 @@ Consequences worth knowing:
 
 - **`CarInterior.ts`** builds all geometry procedurally using `THREE.BoxGeometry`, `THREE.CylinderGeometry`, and custom `THREE.Shape` extrusions — no external GLTF/OBJ files.
 - **`DashboardUI.tsx`** is a React overlay; its buttons call functions exported from `src/car/index.ts` directly (not through React state).
-- **`RearviewMirror.ts`** renders the cabin rear-view glass. It never samples the forward Street View canvas (a forward *perspective* capture cannot be UV-shifted into a rear view). With a true rear sample bound via `setRearSample()` it shows that imagery, mirror-flipped and UV-registered against the car heading; with none it shows the honest "unavailable" glass.
+- **`RearviewMirror.ts`** renders the cabin rear-view glass. It never samples the forward Street View canvas (a forward *perspective* capture cannot be UV-shifted into a rear view). With a true rear sample bound via `setRearSample()` it shows that imagery, mirror-flipped and UV-registered against the car heading; with none it shows the honest "unavailable" glass. The glass (side mirrors and the visor's vanity mirror too) is an unlit shader the light rig cannot dim, so `setNightFactor()` drives it from `mirrorGlassLook()` in `cabinLightingRamps.ts`; its colours are linear in both the GLSL and TSL twins.
 - **`rearViewFeed.ts`** is the only source of true rear imagery: a Street View **Static API** sample at `carHeading + 180`. The Static API is **billable per request**, so the feed is opt-in, throttled, deduped, session-budgeted, and killable — see `BILLING_SAFETY_CHECKLIST.md` § "Billable In-App Features" before changing any default. Driven by `useRearViewFeed`; toggled from the car dashboard's **Rear** button.
 - **Vehicles**: `sedan` | `convertible` | `science-lab` | `limousine`. Configs live in `VehicleManager.ts`. Vehicle switching is managed by the `VehicleManager` singleton.
 - **`car/interior/`** contains low-level builders: `GeometryFactory`, `MaterialFactory`, `LightingBuilder`, `LODManager`, `PostProcessingManager`, `RainSystem`, `DigitalClock`, `InteractionHelper`, `PerformanceProfiler`.
@@ -1176,6 +1176,7 @@ Run this after touching `RearviewMirror.ts`, `rearViewFeed.ts`, `useRearViewFeed
 4. **Night exposure**
    - Apply the Night time-of-day preset (or max night slider). Toggle headlights and dome light.
    - **Pass**: scene reads as night but road + cabin UI remain readable; headlights clearly lift the forward road; not crushed near-black.
+   - Look at the side, rearview and visor vanity mirrors: their glass dims with the cabin and none of them outshines the cluster (their photographs are always daylight).
    - Repeat with WebGPU default + `?weather=compute` — both live paths should stay in the same ballpark.
 
 5. **Snow / rain fall direction (`?effect=weather`)**

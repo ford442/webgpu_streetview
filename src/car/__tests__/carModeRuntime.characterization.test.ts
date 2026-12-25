@@ -355,7 +355,7 @@ describe('carModeRuntime — lifecycle', () => {
         expect(interior.update).toHaveBeenCalled();
     });
 
-    it("feeds the variant plugins the cabin's effective night, after the rig has taken this frame's", () => {
+    it("feeds the variant plugins and the mirror glass the cabin's effective night, after the rig has taken this frame's", () => {
         const state = runtime.initCarMode(container());
         runtime.toggleCarMode(true);
         const interior = madeInteriors[0]!;
@@ -367,6 +367,7 @@ describe('carModeRuntime — lifecycle', () => {
 
         expect(state.limoAtmosphere.setNightFactor).toHaveBeenCalledWith(0.8);
         expect(state.labAtmosphere.setNightFactor).toHaveBeenCalledWith(0.8);
+        expect(state.mirror.setNightFactor).toHaveBeenCalledWith(0.8);
     });
 
     it('passes the car-local head pose straight to the camera, never a world heading', () => {
