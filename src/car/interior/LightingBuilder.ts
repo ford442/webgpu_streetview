@@ -25,6 +25,20 @@ export interface InteriorLights {
  */
 const WINDOW_FILL = { x: 0.7, y: 1.06, z: -0.1 } as const;
 
+/**
+ * Instrument spill: just right of the centreline at lap height, between the cluster and
+ * the centre stack whose light it stands for. Three traps bound the position.
+ * Inside the dash block (z -1.25…-0.75, y 0.6–1.0) it lights nothing it is
+ * meant to. Up near the dash top / header it paints the headliner and mirrors
+ * as a hard dot in the glass. And behind the wheel (it used to sit at
+ * -0.25, 0.68, -0.34) it is ~10 cm off the lower rim and 41 cm off the dash:
+ * the rim took over 10x the dash's light and was the brightest thing in the
+ * night cabin, in front of the cluster it should be a dark shape against.
+ * From here the dash face is 0.45 m away and the nearest rim edge ~0.3 m in
+ * every vehicle, lit from the side (decay 2 turns anything closer into a hot ring).
+ */
+const DASH_SPILL_POSITION = { x: 0.08, y: 0.68, z: -0.3 } as const;
+
 export interface InteriorLightingOptions {
   quality?: 'high' | 'medium' | 'low';
 }
@@ -113,15 +127,9 @@ export function buildInteriorLighting(
   scene.add(ambientLight);
 
   // Warm instrument spill, not the vehicle accent. Accent stays on emissive
-  // trim; a coloured point light here paints the wheel and the seat. Parked
-  // at lap level behind the wheel (wheel centre -0.35, 0.86, -0.52). Two
-  // traps bound the position: inside the dash block (z -1.25…-0.75, y 0.6–1.0)
-  // it lights nothing it is meant to, and up near the dash top / header it
-  // paints the headliner and mirrors as a hard dot in the glass. Down here it
-  // washes the dash face, wheel underside and knees from ~0.4 m (decay 2 turns
-  // anything closer into a hot ring).
+  // trim; a coloured point light here paints the wheel and the seat.
   const dashLight = new THREE.PointLight(DASH_SPILL_COLOR, 0, 1.9, 2);
-  dashLight.position.set(-0.25, 0.68, -0.34);
+  dashLight.position.set(DASH_SPILL_POSITION.x, DASH_SPILL_POSITION.y, DASH_SPILL_POSITION.z);
   interiorGroup.add(dashLight);
 
   const overheadLight = new THREE.DirectionalLight(0xfff8f0, 0.09);

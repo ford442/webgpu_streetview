@@ -63,12 +63,15 @@ export class CarInteriorSteeringBuilder {
         steeringWheelGroup.rotation.set(wheelCfg.tilt - Math.PI / 2, 0, 0);
         this.interiorGroup.add(steeringWheelGroup);
 
+        // Handled leather has a sheen. At roughness 0.62 / env 0.3 the rim had
+        // no highlight at all and read as a flat cutout in daylight; this lets
+        // the sky through the windshield draw a soft line along the tube.
         const wheelRimMat = new THREE.MeshStandardMaterial({
             name: 'steeringWheelRim',
             color: 0x2a2622,
-            roughness: 0.62,
+            roughness: 0.46,
             metalness: 0.04,
-            envMapIntensity: 0.3,
+            envMapIntensity: 0.9,
         });
 
         const wheel = new THREE.Mesh(new THREE.TorusGeometry(R, R * RIM_TUBE, 12, 40), wheelRimMat);
