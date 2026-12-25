@@ -175,7 +175,7 @@ export class CarInteriorAnimator {
       // Reduced-motion: still show a distinct static "on" pose so the toggle
       // is visible (park pose alone looked identical to off).
       this.syncStaticWiperPose();
-      if (this.quality !== 'low') this.updateGauges(deltaTime);
+      this.updateGauges(deltaTime);
       if (this.lodUpdateFn) this.lodUpdateFn();
       this.lodManager.updateLOD(this.camera);
       return;
@@ -220,7 +220,7 @@ export class CarInteriorAnimator {
       }
     }
 
-    if (this.quality !== 'low') this.updateGauges(clampedDelta);
+    this.updateGauges(clampedDelta);
     if (this.lodUpdateFn) this.lodUpdateFn();
     this.lodManager.updateLOD(this.camera);
     if (this.rainSystem) this.rainSystem.update(deltaTime);
@@ -302,7 +302,8 @@ export class CarInteriorAnimator {
         effectiveNight: this.nightFactor,
         headlightsOn: this.headlightsOn,
         rpmFrac: this.rpmFrac,
-        breathe: this.reducedMotion ? 0 : 0.5 + 0.5 * Math.sin(t * 1.6),
+        // Low never pulses; it still gets the ramp, or its dials stay dark at night.
+        breathe: this.reducedMotion || this.quality === 'low' ? 0 : 0.5 + 0.5 * Math.sin(t * 1.6),
       };
       const dialGlow = gaugeDialGlow(glowIn);
       for (const mat of rig.dialMaterials) mat.emissiveIntensity = dialGlow;

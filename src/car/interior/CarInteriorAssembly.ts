@@ -254,7 +254,8 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
 
     host.centerDisplay?.dispose();
     host.centerDisplay = null;
-    if (host.vehicleConfig.hasDashboard && host.quality !== 'low') {
+    // Every tier: without it Low has a blank slab where the brightest screen should be.
+    if (host.vehicleConfig.hasDashboard) {
         host.centerDisplay = new CenterDisplay(host.vehicleConfig, host.gpuProfile.name);
         cabin.add(host.centerDisplay.group);
         host.centerDisplay.setLocation(host.lastLocationInfo);

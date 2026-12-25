@@ -5,6 +5,7 @@ import { VEHICLES } from '../VehicleManager';
 import { FrustumCuller } from './performance';
 import { CarInteriorDashboardBuilder } from './CarInteriorDashboardBuilder';
 import { CarInteriorGauges } from './CarInteriorGauges';
+import { CenterDisplay } from './CenterDisplay';
 import { GeometryFactory } from './GeometryFactory';
 import { LODManager } from './LODManager';
 import { LocationPanel } from './LocationPanel';
@@ -32,6 +33,20 @@ function stub2d(): void {
     },
   });
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext' as never).mockReturnValue(ctx as never);
+}
+
+function dashMaterials(): CarInteriorMaterials {
+  const mat = () => new THREE.MeshStandardMaterial();
+  return {
+    dashboard: mat(),
+    leather: mat(),
+    metal: mat(),
+    frame: mat(),
+    glass: mat(),
+    mirror: mat(),
+    accent: mat(),
+    chrome: new THREE.MeshPhysicalMaterial(),
+  };
 }
 
 describe('cabin content emitters', () => {
@@ -62,20 +77,9 @@ describe('cabin content emitters', () => {
 
   it('keeps the cluster well and screen housing dark so they are not neon slabs', () => {
     const group = new THREE.Group();
-    const mat = () => new THREE.MeshStandardMaterial();
-    const materials: CarInteriorMaterials = {
-      dashboard: mat(),
-      leather: mat(),
-      metal: mat(),
-      frame: mat(),
-      glass: mat(),
-      mirror: mat(),
-      accent: mat(),
-      chrome: new THREE.MeshPhysicalMaterial(),
-    };
     const built = new CarInteriorDashboardBuilder(
       group,
-      materials,
+      dashMaterials(),
       VEHICLES.sedan,
       'low',
       new GeometryFactory(),
@@ -94,5 +98,55 @@ describe('cabin content emitters', () => {
     const mat = panel.getMaterial();
     expect(mat.emissive.getHex()).toBe(CONTENT_MAP_EMISSIVE);
     expect(mat.emissiveMap).toBe(mat.map);
+  });
+
+  it.each(Object.values(VEHICLES).filter((v) => v.hasGauges))(
+    '$type: every dial face is in front of the cluster well, not in its plane',
+    (config) => {
+      const group = new THREE.Group();
+      new CarInteriorDashboardBuilder(
+        group, dashMaterials(), config, 'medium', new GeometryFactory(), new LODManager(new FrustumCuller()),
+      ).build();
+      const { gaugeRig } = CarInteriorGauges.build(
+        group, new THREE.MeshStandardMaterial(), config, { name: 'medium' }, 'medium',
+      );
+      group.updateMatrixWorld(true);
+      const wellFace = new THREE.Box3().setFromObject(group.getObjectByName('clusterWell')!).max.z;
+      const dials = group.children.filter(
+        (o): o is THREE.Mesh => o instanceof THREE.Mesh && gaugeRig.dialMaterials.includes(o.material as never),
+      );
+      expect(dials).toHaveLength(4);
+      for (const dial of dials) {
+        // Coplanar faces z-fight, and in the sedan the dark well won.
+        expect(dial.getWorldPosition(new THREE.Vector3()).z - wellFace).toBeGreaterThan(0.002);
+      }
+    },
+  );
+
+  describe('infotainment screen at Low', () => {
+    const version = (d: CenterDisplay) => d.getMaterial().map!.version;
+    const playMedia = (tier: string) => {
+      const display = new CenterDisplay(VEHICLES.sedan, tier);
+      display.cyclePage();
+      display.setMedia('Radio', 'jazz', true);
+      for (let i = 0; i < 20; i++) display.update(0.1);
+      const settled = version(display);
+      for (let i = 0; i < 40; i++) display.update(0.1);
+      return { display, uploads: version(display) - settled };
+    };
+
+    it('shows its painted page without the glass overlay', () => {
+      const { group, screenMesh } = new CenterDisplay(VEHICLES.sedan, 'low');
+      expect(group.children).toContain(screenMesh);
+      const transparent = group.children.filter(
+        (o) => o instanceof THREE.Mesh && (o.material as THREE.Material).transparent,
+      );
+      expect(transparent).toHaveLength(0);
+    });
+
+    it('does not keep uploading its canvas while media plays', () => {
+      expect(playMedia('low').uploads).toBe(0);
+      expect(playMedia('medium').uploads).toBeGreaterThan(10);
+    });
   });
 });
