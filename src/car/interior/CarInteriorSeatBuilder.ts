@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { type VehicleConfig } from '../VehicleManager';
-import { type GeometryFactory } from './GeometryFactory';
 import { type CarInteriorMaterials } from './CarInteriorMaterials';
+import { leatherBox } from './leatherTrim';
 
 export class CarInteriorSeatBuilder {
     constructor(
@@ -9,7 +9,6 @@ export class CarInteriorSeatBuilder {
         private materials: CarInteriorMaterials,
         private vehicleConfig: VehicleConfig,
         private quality: 'high' | 'medium' | 'low',
-        private geometryFactory: GeometryFactory
     ) {}
 
     public build(): void {
@@ -17,10 +16,9 @@ export class CarInteriorSeatBuilder {
     }
 
     private buildSeats(): void {
-        const gf = this.geometryFactory;
-        const seatBackGeo = gf.getBox(0.5, 0.7, 0.12);
-        const seatBottomGeo = gf.getBox(0.5, 0.1, 0.5);
-        const headrestGeo = gf.getBox(0.2, 0.2, 0.08);
+        const seatBackGeo = leatherBox(0.5, 0.7, 0.12, ['nz', 'pz']);
+        const seatBottomGeo = leatherBox(0.5, 0.1, 0.5, ['py', 'nz']);
+        const headrestGeo = leatherBox(0.2, 0.2, 0.08, ['nz', 'pz']);
 
         const seatBack = new THREE.Mesh(seatBackGeo, this.materials.leather);
         seatBack.position.set(-0.35, 0.9, 0.5);

@@ -9,6 +9,7 @@ import { CarInteriorBuilder } from './CarInteriorBuilder';
 import { CarInteriorGauges } from './CarInteriorGauges';
 import { LocationPanel } from './LocationPanel';
 import { CarInteriorDetailProps } from './CarInteriorDetailProps';
+import { stitchLeather } from './leatherTrim';
 import { WindowWeatherOverlay } from './WindowWeatherOverlay';
 import { SunShafts } from './SunShafts';
 import { CenterDisplay } from './CenterDisplay';
@@ -297,6 +298,9 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
         if (host.vanityMirrorMesh) {
             host.vanityMirror = new VanityMirror(host.scene, host.renderer, host.vanityMirrorMesh);
         }
+
+        // Last, once every leather part of the cabin is in place.
+        stitchLeather(cabin, host.vehicleConfig);
     }
 
     host.animator?.setGaugeRig(host.gaugeRig);

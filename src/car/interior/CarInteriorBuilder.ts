@@ -111,7 +111,6 @@ export class CarInteriorBuilder {
             this.materials,
             this.vehicleConfig,
             this.quality,
-            this.geometryFactory,
         ).build();
 
         const shell = new CarInteriorShellBuilder(

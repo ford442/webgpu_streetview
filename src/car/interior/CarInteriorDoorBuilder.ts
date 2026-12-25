@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { type GeometryFactory } from './GeometryFactory';
 import { type LODManager } from './LODManager';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
+import { leatherBox } from './leatherTrim';
 
 /**
  * Door cards, armrests, and the center console.
@@ -26,7 +27,7 @@ export class CarInteriorDoorBuilder {
         leftDoor.position.set(-1.0, 0.7, 0.0);
         this.interiorGroup.add(leftDoor);
 
-        const leftArmGeo = new THREE.BoxGeometry(0.12, 0.08, 0.4);
+        const leftArmGeo = leatherBox(0.12, 0.08, 0.4, ['py']);
         const leftArm = new THREE.Mesh(leftArmGeo, this.materials.leather);
         leftArm.position.set(-0.96, 0.85, 0.1);
         this.interiorGroup.add(leftArm);
@@ -36,7 +37,7 @@ export class CarInteriorDoorBuilder {
         rightDoor.position.set(1.0, 0.7, 0.0);
         this.interiorGroup.add(rightDoor);
 
-        const rightArmGeo = new THREE.BoxGeometry(0.12, 0.08, 0.4);
+        const rightArmGeo = leatherBox(0.12, 0.08, 0.4, ['py']);
         const rightArm = new THREE.Mesh(rightArmGeo, this.materials.leather);
         rightArm.position.set(0.96, 0.85, 0.1);
         this.interiorGroup.add(rightArm);

@@ -75,37 +75,53 @@ function normalMapFromHeight(
   });
 }
 
-/** Leather grain height field, with two dashed stitch rows that tile into seam lines. */
-function leatherHeightField(size: number): Float32Array {
+const LEATHER_TEX = 256;
+/** Pebbles across the tile: ~3.5 mm each at `LEATHER_TILE_M`. */
+const LEATHER_PEBBLES = 52;
+/** Sobel gain for the grain. Low on purpose: steep creases flip to black under grazing light. */
+const LEATHER_NORMAL_STRENGTH = 0.05;
+
+let leatherGrain: Float32Array | null = null;
+
+/**
+ * Pebbled leather height, 0 (crease) to 1 (pebble): distance to the nearest
+ * cell border of a jittered grid. Seeded and wrapped, so it tiles and every
+ * cabin gets the same hide; built once per session.
+ */
+function leatherHeightField(): Float32Array {
+  if (leatherGrain) return leatherGrain;
+  const size = LEATHER_TEX;
+  const cells = LEATHER_PEBBLES;
+  // Fixed-seed LCG: two jitters per cell.
+  let seed = 0x2f6e2b1;
+  const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 2 ** 32;
+  const jitter = Float32Array.from({ length: cells * cells * 2 }, () => 0.02 + 0.96 * rand());
   const field = new Float32Array(size * size);
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const fine = (Math.random() - 0.5) * 0.5;
-      const coarse =
-        Math.sin(x * 0.18 + y * 0.1) * Math.cos(x * 0.1 - y * 0.15) * 0.35;
-      field[y * size + x] = fine + coarse;
+      const px = (x / size) * cells;
+      const py = (y / size) * cells;
+      const cx = Math.floor(px);
+      const cy = Math.floor(py);
+      let near = Infinity;
+      let next = Infinity;
+      for (let oy = -1; oy <= 1; oy++) {
+        for (let ox = -1; ox <= 1; ox++) {
+          const c = (((cy + oy + cells) % cells) * cells + ((cx + ox + cells) % cells)) * 2;
+          const dist = Math.hypot(cx + ox + jitter[c]! - px, cy + oy + jitter[c + 1]! - py);
+          if (dist < near) {
+            next = near;
+            near = dist;
+          } else if (dist < next) {
+            next = dist;
+          }
+        }
+      }
+      const t = Math.min(1, (next - near) / 0.55);
+      field[y * size + x] = t * (2 - t);
     }
   }
-  // Stitch bumps: dashes of raised thread just inside the top and bottom edges,
-  // sunk into a shallow seam groove.
-  const stitchRows = [Math.floor(size * 0.06), Math.floor(size * 0.94)];
-  const dash = Math.floor(size / 16);
-  for (const row of stitchRows) {
-    for (let x = 0; x < size; x++) {
-      for (let dyOff = -2; dyOff <= 2; dyOff++) {
-        const groove = (row + dyOff) * size + x;
-        field[groove] = (field[groove] ?? 0) - 0.5; // seam groove
-      }
-      if (x % dash < dash * 0.55) {
-        const raise = (idx: number, by: number) => {
-          field[idx] = (field[idx] ?? 0) + by;
-        };
-        raise(row * size + x, 1.6); // raised thread
-        raise((row - 1) * size + x, 0.9);
-        raise((row + 1) * size + x, 0.9);
-      }
-    }
-  }
+  leatherGrain = field;
   return field;
 }
 
@@ -248,49 +264,31 @@ export function createMaterials(
   const clinical = config.theme === 'clinical';
   const cortianics = config.type === 'cortianics';
 
-  // Leather texture (multi-scale grain)
+  // Leather colour: the tone, a little darker in the creases of the same grain
+  // the normal map embosses. UVs are in tiles (`leatherTrim.ts`), so no repeat.
   const leatherTone = cortianics ? LEATHER_CHARCOAL : LEATHER_BROWN;
-  const leatherTex = canvasTexture(256, (ctx) => {
-    const img = ctx.createImageData(256, 256);
+  const grain = leatherHeightField();
+  const leatherTex = canvasTexture(LEATHER_TEX, (ctx) => {
+    const img = ctx.createImageData(LEATHER_TEX, LEATHER_TEX);
     const data = img.data;
-    for (let i = 0; i < data.length; i += 4) {
-      const px = (i / 4) % 256;
-      const py = Math.floor(i / 4 / 256);
-      const fine = (Math.random() - 0.5) * 22;
-      const coarse =
-        Math.sin(px * 0.18 + py * 0.1) *
-        Math.cos(px * 0.1 - py * 0.15) *
-        10;
-      const micro = Math.sin(px * 0.9) * Math.cos(py * 0.7) * 3;
-      const grain = 1 + (fine + coarse + micro) / 82;
-      data[i] = leatherTone[0] * grain;
-      data[i + 1] = leatherTone[1] * grain;
-      data[i + 2] = leatherTone[2] * grain;
-      data[i + 3] = 255;
+    for (let i = 0; i < grain.length; i++) {
+      const shade = 0.86 + 0.18 * grain[i]!;
+      data[i * 4] = leatherTone[0] * shade;
+      data[i * 4 + 1] = leatherTone[1] * shade;
+      data[i * 4 + 2] = leatherTone[2] * shade;
+      data[i * 4 + 3] = 255;
     }
-    // Stitch thread color where the height field raises the seam dashes
-    const dash = 16;
     ctx.putImageData(img, 0, 0);
-    ctx.fillStyle = cortianics
-      ? 'rgba(201,162,39,0.95)'
-      : 'rgba(196,168,120,0.9)';
-    for (const row of [Math.floor(256 * 0.06), Math.floor(256 * 0.94)]) {
-      for (let x = 0; x < 256; x += dash) {
-        ctx.fillRect(x, row - 1, dash * 0.55, 3);
-      }
-    }
   });
   // Painted as an sRGB colour. Untagged, three samples it as linear data and the
   // leather comes out ~4x too bright (0.32, not 0.085): pale plaid seats by day,
   // a cream slab under the dome lamp at night.
   leatherTex.colorSpace = THREE.SRGBColorSpace;
-  leatherTex.repeat.set(3, 3);
   leatherTex.anisotropy = gpuProfile.name === 'high' ? 8 : 4;
 
   const leatherNormalTex = detailMaps
-    ? normalMapFromHeight(256, leatherHeightField(256), 1.4)
+    ? normalMapFromHeight(LEATHER_TEX, grain, LEATHER_NORMAL_STRENGTH)
     : null;
-  leatherNormalTex?.repeat.set(3, 3);
 
   // Dashboard soft-touch grain. `map` multiplies the material colour, so this
   // has to sit near white and only modulate it: the old 0–8/255 noise scaled
@@ -310,9 +308,9 @@ export function createMaterials(
 
   let dashNormalTex: THREE.CanvasTexture | null = null;
   if (detailMaps) {
-    const grain = new Float32Array(128 * 128);
-    for (let i = 0; i < grain.length; i++) grain[i] = Math.random();
-    dashNormalTex = normalMapFromHeight(128, grain, 0.35);
+    const noise = new Float32Array(128 * 128);
+    for (let i = 0; i < noise.length; i++) noise[i] = Math.random();
+    dashNormalTex = normalMapFromHeight(128, noise, 0.35);
     dashNormalTex.repeat.set(4, 4);
   }
 
