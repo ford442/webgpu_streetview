@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createCupLiquidMaterial, type CupLiquidUniforms } from '../../shaders/cupLiquid';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
+import { leatherBox, leatherSleeve } from './leatherTrim';
 import type { InteriorInteractive } from './InteriorMicroInteractions';
 import { getCabinMaterialBackend } from './cabinMaterialBackend';
 import { getCabinTslApi } from './cabinTslRegistry';
@@ -51,7 +52,7 @@ export class CarInteriorDetailProps {
     shifterGroup.position.set(0.08, 0.62, 0.18);
     interiorGroup.add(shifterGroup);
 
-    const bootGeo = new THREE.CylinderGeometry(0.045, 0.055, 0.06, 12);
+    const bootGeo = leatherSleeve(0.045, 0.055, 0.06, 12);
     const boot = new THREE.Mesh(bootGeo, materials.leather);
     boot.position.y = 0.03;
     shifterGroup.add(boot);
@@ -143,7 +144,7 @@ export class CarInteriorDetailProps {
     sunVisorGroup.rotation.x = -0.08;
     interiorGroup.add(sunVisorGroup);
 
-    const visorPadGeo = new THREE.BoxGeometry(0.32, 0.02, 0.22);
+    const visorPadGeo = leatherBox(0.32, 0.02, 0.22, ['ny']);
     const visorPad = new THREE.Mesh(visorPadGeo, materials.leather);
     sunVisorGroup.add(visorPad);
 

@@ -4,6 +4,7 @@ import { createCabinGlowSprite, type CabinGlowSprite } from './CabinEmitterGlow'
 import { CORTIANICS_HUD_EMISSIVE, LAB_MONITOR_EMISSIVE } from './cabinLightingRamps';
 import { registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
+import { leatherBox } from './leatherTrim';
 import { CENTER_DISPLAY, CORTIANICS_STRIP, ROLL_MOUNT_BOTTOM } from './centerStackLayout';
 
 export interface CarInteriorVariantResult {
@@ -158,7 +159,7 @@ export class CarInteriorVariantBuilder {
         deflector.rotation.set(-0.2, 0, 0);
         this.interiorGroup.add(deflector);
 
-        const sportHeadrestGeo = new THREE.BoxGeometry(0.18, 0.15, 0.06);
+        const sportHeadrestGeo = leatherBox(0.18, 0.15, 0.06);
         const headrest = new THREE.Mesh(sportHeadrestGeo, this.materials.leather);
         headrest.position.set(-0.35, 1.3, 0.5);
         this.interiorGroup.add(headrest);

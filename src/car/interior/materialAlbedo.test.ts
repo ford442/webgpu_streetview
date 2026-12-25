@@ -5,7 +5,6 @@ import { VEHICLES, type VehicleType } from '../VehicleManager';
 import { GPU_PROFILES } from './performance';
 import { CarInteriorSeatBuilder } from './CarInteriorSeatBuilder';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
-import { GeometryFactory } from './GeometryFactory';
 import { createMaterials } from './MaterialFactory';
 
 /**
@@ -113,7 +112,6 @@ describe('cabin albedo', () => {
       materials as unknown as CarInteriorMaterials,
       VEHICLES[type],
       'medium',
-      new GeometryFactory(),
     ).build();
     const peak = (c: THREE.Color) => Math.max(c.r, c.g, c.b);
     const leather = effectiveAlbedo(materials.leather);
