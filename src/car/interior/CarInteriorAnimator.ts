@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { type LODManager } from './LODManager';
-import { type RainSystem } from './RainSystem';
 import { type DustMoteSystem } from './DustMoteSystem';
 import { type WindowWeatherOverlay } from './WindowWeatherOverlay';
 import { type InteriorMicroInteractions } from './InteriorMicroInteractions';
@@ -84,7 +83,6 @@ export class CarInteriorAnimator {
     private speedometerNeedle: THREE.Mesh | null | undefined,
     private tachometerNeedle: THREE.Mesh | null | undefined,
     private lodManager: LODManager,
-    private rainSystem: RainSystem | undefined,
     private dustMotes: DustMoteSystem | undefined,
     private windowOverlay: WindowWeatherOverlay | undefined,
     private microInteractions: InteriorMicroInteractions | undefined,
@@ -103,8 +101,6 @@ export class CarInteriorAnimator {
 
     const dustVisibility = sunVisibility * (0.35 + lightShaftFactor * 0.65);
     this.dustMotes?.setSunVisibility(dustVisibility);
-    this.rainSystem?.setIntensity(rainNorm);
-    this.rainSystem?.setActive(rainNorm > 0.04);
     this.windowOverlay?.setWeather(rainNorm, fogNorm, humidityNorm);
     this.applyWetGlass(rainNorm, humidityNorm);
   }
@@ -223,7 +219,6 @@ export class CarInteriorAnimator {
     this.updateGauges(clampedDelta);
     if (this.lodUpdateFn) this.lodUpdateFn();
     this.lodManager.updateLOD(this.camera);
-    if (this.rainSystem) this.rainSystem.update(deltaTime);
   }
 
   private syncWindAudio(): void {
@@ -351,7 +346,6 @@ export class CarInteriorAnimator {
 
   public setWipersActive(active: boolean): void {
     this.isWiperActive = active;
-    if (this.rainSystem) this.rainSystem.setWipersActive(active);
     if (!active) {
       this.wiperAnimationTime = 0;
       this.wiperDwell = 0;

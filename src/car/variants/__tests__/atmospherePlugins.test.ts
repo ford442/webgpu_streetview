@@ -15,6 +15,8 @@ const lightsUnder = (group: THREE.Group): THREE.Light[] => {
     group.traverse((o) => { if (o instanceof THREE.Light) lights.push(o); });
     return lights;
 };
+/** Rear face of the front seat backs (`CarInteriorSeatBuilder`). */
+const FRONT_SEATS_REAR_Z = 0.56;
 /** Ambient, hemisphere and directional lights: no distance falloff, so they light the whole cabin. */
 const unboundedLevel = (group: THREE.Group): number =>
     lightsUnder(group)
@@ -115,6 +117,27 @@ describe('ScienceLabAtmosphere — scene plugin, not a second cabin', () => {
 
         atmosphere.attachToCabin();
         expect(interiorGroup.getObjectByName('scienceLabAtmosphere')).toBe(root);
+    });
+
+    it('stands behind the front seats: nothing on a lap, nothing across a window', () => {
+        const interiorGroup = new THREE.Group();
+        const atmosphere = new ScienceLabAtmosphere(interiorGroup);
+        interiorGroup.updateMatrixWorld(true);
+
+        const inFront: string[] = [];
+        interiorGroup.traverse((o) => {
+            if (!(o instanceof THREE.Mesh)) return;
+            const { min } = new THREE.Box3().setFromObject(o);
+            if (min.z < FRONT_SEATS_REAR_Z) inFront.push(`${o.name || o.parent?.name || o.geometry.type} z ${min.z.toFixed(2)}`);
+        });
+        expect(inFront).toEqual([]);
+
+        // The instrument panel stands on the drawer stack, not in mid-air.
+        const panel = new THREE.Box3().setFromObject(interiorGroup.getObjectByName('labInstrumentPanel')!);
+        const drawers = new THREE.Box3();
+        interiorGroup.traverse((o) => { if (o.name === 'labSampleDrawer') drawers.expandByObject(o); });
+        expect(panel.min.y).toBeCloseTo(drawers.max.y, 3);
+        atmosphere.dispose();
     });
 
     it('toggles UV light and equipment state', () => {

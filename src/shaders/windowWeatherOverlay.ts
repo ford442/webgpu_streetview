@@ -1,6 +1,16 @@
 import * as THREE from 'three';
+import { DROPLET_SHADE, FINE_DROPS, LARGE_DROPS, type DropletLayer } from './glassDroplets';
 
-/** Screen-space rain streaks + condensation mist on the windshield plane. */
+/** GLSL float literal: `1` is an int in GLSL ES. */
+const f = (n: number): string => (Number.isInteger(n) ? n.toFixed(1) : String(n));
+
+const layerCall = (l: DropletLayer): string =>
+  `droplets(g, ${f(l.scale)}, ${f(l.seed)}, clamp(rainIntensity * ${f(l.coverageGain)}, 0.0, 1.0) * ${f(l.coverageMax)}, ` +
+  `${f(l.radiusMin)}, ${f(l.radiusMax)}, ${f(l.rate)})`;
+
+const S = DROPLET_SHADE;
+
+/** Rain drops + condensation mist on the windshield plane. */
 const windowWeatherOverlayVertex = /* glsl */ `
 varying vec2 vUv;
 void main() {
@@ -24,14 +34,23 @@ float hash(vec2 p) {
   return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
 }
 
-float streak(vec2 uv, float seed) {
-  float fall = fract(time * (0.25 + hash(vec2(seed)) * 0.2) + seed);
-  vec2 p = vec2(hash(vec2(seed, 1.0)), 1.0 - fall);
-  float dx = abs(uv.x - p.x);
-  float dy = uv.y - p.y;
-  float body = smoothstep(0.004, 0.0, dx) * smoothstep(0.06, 0.0, dy) * smoothstep(-0.01, 0.0, dy - 0.055);
-  float head = smoothstep(0.008, 0.0, length(uv - p));
-  return max(body, head);
+vec2 hash2(vec2 p) {
+  return vec2(hash(p), hash(p + vec2(19.19, 7.77)));
+}
+
+// One layer of drops: x = coverage, y = distance from the drop's centre, zw = offset (both in radii).
+vec4 droplets(vec2 g, float scale, float seed, float coverage, float radiusMin, float radiusMax, float rate) {
+  vec2 p = g * scale;
+  vec2 cell = floor(p) + vec2(seed, seed * 1.7);
+  vec2 h = hash2(cell);
+  float t = time * rate + hash2(cell + 31.31).x;
+  float life = fract(t);
+  vec2 centre = (hash2(cell + floor(t) * 13.37) - 0.5) * 0.4 + vec2(0.0, (life - 0.5) * -0.2);
+  float grow = smoothstep(0.0, 0.12, life) * (1.0 - smoothstep(0.85, 1.0, life));
+  float r = max(mix(radiusMin, radiusMax, h.y) * grow, 1e-4);
+  vec2 d = (fract(p) - 0.5 - centre) / r;
+  float inside = (1.0 - smoothstep(0.82, 1.0, length(d))) * step(h.x, coverage);
+  return vec4(inside, length(d), d);
 }
 
 float wiperClear(vec2 uv) {
@@ -50,13 +69,10 @@ float wiperClear(vec2 uv) {
 }
 
 void main() {
-  float rain = 0.0;
-  float maxStreaks = 18.0 * rainIntensity;
-  for (float i = 0.0; i < 18.0; i++) {
-    if (i >= maxStreaks) break;
-    rain += streak(vUv, i + 1.0);
-  }
-  rain = clamp(rain, 0.0, 1.0);
+  vec2 g = vec2(vUv.x * GLASS_ASPECT, vUv.y);
+  vec4 fine = ${layerCall(FINE_DROPS)};
+  vec4 large = ${layerCall(LARGE_DROPS)};
+  vec4 drop = fine.x <= large.x ? large : fine;
 
   float mist = condensation * (
     0.35 +
@@ -65,12 +81,22 @@ void main() {
   mist *= smoothstep(0.15, 0.85, vUv.y) * smoothstep(0.0, 0.2, vUv.x) * smoothstep(1.0, 0.8, vUv.x);
 
   float clear = wiperClear(vUv);
-  rain *= 1.0 - clear * 0.92;
+  float inside = drop.x * (1.0 - clear * 0.92);
   mist *= 1.0 - clear * 0.75;
 
-  float alpha = clamp(rain * 0.55 + mist * 0.35, 0.0, 0.75);
-  vec3 color = mix(vec3(0.75, 0.88, 1.0), vec3(0.92, 0.95, 1.0), mist);
-  gl_FragColor = vec4(color, alpha);
+  // A drop shades what is behind it and carries one small glint. It has no
+  // colour of its own: painted drops stay daylight-bright at night.
+  float shade = inside * (smoothstep(${f(S.rimEdges[0])}, ${f(S.rimEdges[1])}, drop.y) * ${f(S.rim)}
+    + smoothstep(${f(S.topEdges[0])}, ${f(S.topEdges[1])}, drop.w) * ${f(S.top)});
+  float glint = inside * ${f(S.glint)}
+    * (1.0 - smoothstep(0.0, ${f(S.glintRadius)}, length(drop.zw - vec2(${f(S.glintCentre[0])}, ${f(S.glintCentre[1])}))));
+  float film = mist * 0.35;
+  vec3 filmColor = mix(vec3(0.75, 0.88, 1.0), vec3(0.92, 0.95, 1.0), mist);
+
+  // Film, then shade, then glint, as one "over" layer.
+  vec3 premultiplied = filmColor * film * (1.0 - shade) * (1.0 - glint) + vec3(glint);
+  float alpha = 1.0 - (1.0 - film) * (1.0 - shade) * (1.0 - glint);
+  gl_FragColor = vec4(premultiplied / max(alpha, 1e-4), alpha);
 }
 `;
 
@@ -92,8 +118,10 @@ export function createWindowWeatherOverlayUniforms(): WindowWeatherOverlayUnifor
   };
 }
 
-export function createWindowWeatherOverlayMaterial(): THREE.ShaderMaterial {
+/** `glassAspect`: the windshield's width over its height, so the drops are round. */
+export function createWindowWeatherOverlayMaterial(glassAspect: number): THREE.ShaderMaterial {
   return new THREE.ShaderMaterial({
+    defines: { GLASS_ASPECT: glassAspect.toFixed(4) },
     uniforms: createWindowWeatherOverlayUniforms() as unknown as { [uniform: string]: THREE.IUniform },
     vertexShader: windowWeatherOverlayVertex,
     fragmentShader: windowWeatherOverlayFragment,

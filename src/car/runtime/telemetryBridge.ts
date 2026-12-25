@@ -127,15 +127,6 @@ export function setCarMediaInfo(name: string, tags: string, playing: boolean): v
     state.interior.setMediaInfo(name, tags, playing);
 }
 
-/**
- * Toggle rain droplets on the windshield.
- */
-export function setCarRainActive(active: boolean): void {
-    const state = getState();
-    if (!state) return;
-    state.interior.setRainActive(active);
-}
-
 /** Weather-driven cabin glass + ambience (rain overlay, condensation, dust, wind). */
 export function setCarWeatherAmbient(opts: {
     rainIntensity: number;

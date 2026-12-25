@@ -31,7 +31,7 @@ function setup(quality: 'medium' | 'low', reducedMotion = false) {
   const animator = new CarInteriorAnimator(
     new THREE.PerspectiveCamera(), new THREE.Group(), new THREE.Group(),
     null, null, null, null, null, lodManager,
-    undefined, undefined, undefined, undefined, undefined,
+    undefined, undefined, undefined, undefined,
     quality, reducedMotion,
   );
   const rig = lowRig();

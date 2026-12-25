@@ -35,7 +35,7 @@ function makeCabin(zoom = 1) {
   const lodManager = { updateLOD: vi.fn() } as unknown as ConstructorParameters<typeof CarInteriorAnimator>[8];
   const animator = new CarInteriorAnimator(
     camera, carRig, new THREE.Group(), new THREE.Group(), new THREE.Group(), new THREE.Group(),
-    null, null, lodManager, undefined, undefined, undefined, undefined, undefined, 'medium', false,
+    null, null, lodManager, undefined, undefined, undefined, undefined, 'medium', false,
   );
   return { scene, camera, carRig, headPivot, shell, animator };
 }

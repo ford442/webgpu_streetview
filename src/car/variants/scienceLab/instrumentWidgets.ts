@@ -7,10 +7,16 @@ export interface LabInstrumentOverlay {
     sunAltitude?: number;
 }
 
+/**
+ * The panel stands on top of the sample drawers (`buildSampleStorage`), facing the
+ * aisle. It used to hang in mid-air over the passenger seat, at head height.
+ */
+const PANEL = { x: -0.6, y: 1.175, z: 0.25 };
+
 const DISPLAY_CONFIGS: { pos: [number, number, number]; color: number; label: string }[] = [
-    { pos: [0.25, 1.3, -0.67], color: 0x00ff88, label: 'SPEC' },
-    { pos: [0.5, 1.3, -0.67], color: 0x0088ff, label: 'DATA' },
-    { pos: [0.75, 1.3, -0.67], color: 0xff8800, label: 'TEMP' },
+    { pos: [PANEL.x - 0.25, PANEL.y, PANEL.z + 0.03], color: 0x00ff88, label: 'SPEC' },
+    { pos: [PANEL.x, PANEL.y, PANEL.z + 0.03], color: 0x0088ff, label: 'DATA' },
+    { pos: [PANEL.x + 0.25, PANEL.y, PANEL.z + 0.03], color: 0xff8800, label: 'TEMP' },
 ];
 
 /** Procedural instrument screens + LEDs for the science-lab rack. */
@@ -18,7 +24,8 @@ export function buildInstrumentDisplays(ctx: ScienceLabGeometryContext): void {
     const { labGroup, equipmentGroup, materials, instrumentDisplays, displayMaterials } = ctx;
     const panelGeo = new THREE.BoxGeometry(0.7, 0.25, 0.05);
     const panel = new THREE.Mesh(panelGeo, materials.instrumentMaterial);
-    panel.position.set(0.5, 1.3, -0.7);
+    panel.name = 'labInstrumentPanel';
+    panel.position.set(PANEL.x, PANEL.y, PANEL.z);
     equipmentGroup.add(panel);
 
     DISPLAY_CONFIGS.forEach((config) => {

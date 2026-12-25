@@ -7,6 +7,7 @@ import { getCabinMaterialBackend } from './cabinMaterialBackend';
 import { publishCabinPortalState } from './cabinRendererProbe';
 import type { CabinTslApi } from './cabinTslMaterials';
 import { getCabinTslApi } from './cabinTslRegistry';
+import { computeGlassAspect } from './windshieldAperture';
 import { WindshieldPortal, type PortalFrameState } from './WindshieldPortal';
 import {
   getWindshieldPortalSupport,
@@ -39,7 +40,11 @@ export interface WindowWeatherOverlayDeps {
  *   persistent wet mask records where the wipers have been.
  * - **Decal** (this class's own material): everywhere else — the `?cabin=webgl`
  *   hatch (GLSL), and the WebGPU cabin without `clip-distances` (TSL twin). A
- *   transparent shader layer over the hole the glass leaves onto the road.
+ *   transparent shader layer over the hole the glass leaves onto the road. Same
+ *   drops as the portal (`shaders/glassDroplets.ts`), shaded instead of refracting.
+ *
+ * This is the only rain in the cabin. Anything drawn on this side of the glass
+ * reads as rain falling onto the dash.
  *
  * The decal mesh is always built. It is what shows whenever the portal is not
  * live — no road frame yet, renderer torn down, device lost — so the glass
@@ -62,9 +67,10 @@ export class WindowWeatherOverlay {
     const geometry = windshield.geometry.clone();
     const backend = getCabinMaterialBackend();
     const tsl = backend === 'webgpu' ? (deps.tsl ?? getCabinTslApi()) : undefined;
+    const aspect = computeGlassAspect(windshield.geometry, windshield.scale);
     this.material = (tsl
-      ? tsl.createWindowWeatherOverlayMaterial()
-      : createWindowWeatherOverlayMaterial()) as OverlayMaterial;
+      ? tsl.createWindowWeatherOverlayMaterial(aspect)
+      : createWindowWeatherOverlayMaterial(aspect)) as OverlayMaterial;
     this.mesh = new THREE.Mesh(geometry, this.material);
     this.mesh.name = 'windowWeatherOverlay';
     this.mesh.position.copy(windshield.position);

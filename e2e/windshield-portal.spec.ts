@@ -34,6 +34,8 @@ interface SceneOut extends FixtureOut {
   backend: string;
   portalBuilt: boolean;
   centreLenses: number;
+  centreCovered: number;
+  centreGlowing: number;
   validationError: string | null;
   uncaptured: string[];
   wgslHasClipDistances: boolean;
@@ -154,6 +156,18 @@ test.describe('windshield portal on a real WebGPU device', () => {
     expect(out.probe?.portal).toMatchObject({ active: false, clipDistances: true });
     expect(out.probe?.portal?.reason).toMatch(/portal=off/);
     expect(out.validationError).toBeNull();
+    expect(out.uncaptured).toEqual([]);
+  });
+
+  test('the decal\'s drops shade the glass instead of being painted on it', async ({ page }, testInfo) => {
+    // Painted pale blue, they glowed at night. A shaded drop darkens whatever is
+    // behind it and has one small glint, so only a few of its pixels carry light.
+    const out = await scene(page, testInfo, '?portal=off&rain=1&fog=0&wipers=0&blades=0&frames=30');
+
+    expect(out.portalBuilt).toBe(false);
+    // Measured 1566 covered, 374 of them glint.
+    expect(out.centreCovered).toBeGreaterThan(600);
+    expect(out.centreGlowing).toBeLessThan(out.centreCovered * 0.5);
     expect(out.uncaptured).toEqual([]);
   });
 

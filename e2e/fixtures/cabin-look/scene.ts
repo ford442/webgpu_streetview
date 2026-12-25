@@ -10,7 +10,9 @@
  * rain, vehicle, quality (low|medium|high, default medium), yaw (head yaw, deg, + = look right like
  * Street View), pitch (deg, + = look up), seat (seat slider, metres back; `default` = the vehicle's
  * `defaultSeatOffset`, which is where the app puts the driver; omitted = 0), pano=1 (give the vanity mirror a daylight canvas, as
- * the scraped one is), rear=1 (bind a synthetic daylight sample to the rearview glass; no request).
+ * the scraped one is), rear=1 (bind a synthetic daylight sample to the rearview glass; no request),
+ * portal=1 (publish the synthetic road as the road's frame, so rain on the windshield is drawn by the
+ * portal, the app's usual WebGPU path; omitted = the decal fallback), wipers=1.
  * Diagnostics: `probe` (emitter attribution over `region=x0,y0,x1,y1` as frame
  * fractions, default the cluster well), `sprites=0` (hide the glow halos for a
  * with/without pair), `glowgain=<n>` (force shader-halo intensity), and
@@ -24,6 +26,7 @@ import { getState } from '/src/car/runtime/state';
 import { GPU_PROFILES } from '/src/car/interior/performance';
 import { getVehicleConfig, type VehicleType } from '/src/car/VehicleManager';
 import type { RearViewSample } from '/src/car/rearViewFeed';
+import { createNeutralRoadLook, createRoadFrameSource, publishRoadFrameSource } from '/src/renderer/roadFrameRegistry';
 import * as THREE from 'three';
 
 const realFetch = window.fetch.bind(window);
@@ -63,6 +66,8 @@ const pitch = Number(q.get('pitch') ?? 0);
 const seat = q.get('seat');
 const pano = q.get('pano') === '1';
 const rear = q.get('rear') === '1';
+const portal = q.get('portal') === '1';
+const wipers = q.get('wipers') === '1';
 const hideSprites = q.get('sprites') === '0';
 const regionRect = (q.get('region') ?? '0.36,0.52,0.6,0.68').split(',').map(Number) as [number, number, number, number];
 
@@ -136,12 +141,62 @@ struct U { size: vec2<f32>, night: f32, hl: f32 };
   return vec4<f32>(pow(clamp(c, vec3(0.0), vec3(1.0)), vec3(1.0 / 2.2)), 1.0);
 }`;
 
+/** Draws the synthetic road into any target of the given format. */
+function createRoad(device: GPUDevice) {
+    const mod = device.createShaderModule({ code: ROAD_WGSL });
+    const ub = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(ub, 0, new Float32Array([W, H, Math.min(1, night), hl ? 1 : 0]));
+    return (format: GPUTextureFormat) => {
+        const pipe = device.createRenderPipeline({
+            layout: 'auto',
+            vertex: { module: mod, entryPoint: 'vs' },
+            fragment: { module: mod, entryPoint: 'fs', targets: [{ format }] },
+        });
+        const bind = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ub } }] });
+        return (enc: GPUCommandEncoder, view: GPUTextureView) => {
+            const pass = enc.beginRenderPass({
+                colorAttachments: [{ view, loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
+            });
+            pass.setPipeline(pipe);
+            pass.setBindGroup(0, bind);
+            pass.draw(3);
+            pass.end();
+        };
+    };
+}
+
+/**
+ * Publish the road for the windshield portal. The shader already writes display
+ * values, so the look is ungraded: the portal then shows the texels as they are.
+ */
+function publishRoad(device: GPUDevice, road: ReturnType<typeof createRoad>): void {
+    const texture = device.createTexture({
+        size: [W, H],
+        format: 'rgba16float',
+        usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+    });
+    const enc = device.createCommandEncoder();
+    road('rgba16float')(enc, texture.createView());
+    device.queue.submit([enc.finish()]);
+    const look = { ...createNeutralRoadLook(), graded: false };
+    publishRoadFrameSource(createRoadFrameSource({
+        getDevice: () => device,
+        getIntermediate: () => ({ texture, format: 'rgba16float', width: W, height: H }),
+        isHoldActive: () => false,
+        getLook: () => look,
+        isAlive: () => true,
+    }));
+}
+
 async function main() {
     const adapter = await navigator.gpu.requestAdapter();
     if (!adapter) throw new Error('no WebGPU adapter');
     const features = collectOptionalDeviceFeatures(adapter, { featureLevel: 'core', enableClipDistances: true });
     const device = await adapter.requestDevice({ requiredFeatures: features });
     device.addEventListener('uncapturederror', (e: Event) => errors.push((e as GPUUncapturedErrorEvent).error.message));
+
+    const road = createRoad(device);
+    if (portal) publishRoad(device, road);
 
     await preloadWebGPUCabinRenderer();
     const handle = await createCabinRendererAsync({
@@ -163,6 +218,7 @@ async function main() {
     interior.setWeatherIntensity(rain);
     interior.setDomeLight(dome);
     interior.setHeadlights(hl);
+    if (wipers) interior.setWipersActive(true);
     if (pano) interior.setVanityStreetViewCanvas(makeStreetPhoto());
     if (rear) {
         getState()!.mirror.setRearSample({
@@ -219,15 +275,7 @@ async function main() {
         format: 'rgba8unorm',
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
     });
-    const mod = device.createShaderModule({ code: ROAD_WGSL });
-    const pipe = device.createRenderPipeline({
-        layout: 'auto',
-        vertex: { module: mod, entryPoint: 'vs' },
-        fragment: { module: mod, entryPoint: 'fs', targets: [{ format: 'rgba8unorm' }] },
-    });
-    const ub = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
-    device.queue.writeBuffer(ub, 0, new Float32Array([W, H, Math.min(1, night), hl ? 1 : 0]));
-    const roadBind = device.createBindGroup({ layout: pipe.getBindGroupLayout(0), entries: [{ binding: 0, resource: { buffer: ub } }] });
+    const drawRoad = road('rgba8unorm');
     const composite = new CabinCompositePass(device);
     await composite.init('rgba8unorm');
     composite.setSource(source);
@@ -236,13 +284,7 @@ async function main() {
     /** Road + the cabin's latest frame, read back as tightly packed RGBA. */
     const shoot = async (): Promise<Uint8ClampedArray<ArrayBuffer>> => {
         const enc = device.createCommandEncoder();
-        const pass = enc.beginRenderPass({
-            colorAttachments: [{ view: outTex.createView(), loadOp: 'clear', storeOp: 'store', clearValue: [0, 0, 0, 1] }],
-        });
-        pass.setPipeline(pipe);
-        pass.setBindGroup(0, roadBind);
-        pass.draw(3);
-        pass.end();
+        drawRoad(enc, outTex.createView());
         composite.encode(enc, outTex.createView());
         const buf = device.createBuffer({ size: bpr * H, usage: GPUBufferUsage.COPY_DST | GPUBufferUsage.MAP_READ });
         enc.copyTextureToBuffer({ texture: outTex }, { buffer: buf, bytesPerRow: bpr }, [W, H]);

@@ -54,7 +54,7 @@ Composite Browser Output
 - **Live dashboard gauges** — speedometer, tachometer, fuel level updated from cruise speed
 - **Rearview mirror** — reflective glass geometry above dashboard
 - **Side mirrors** — high-reflectivity metallic glass (roughness 0.05, metalness 1.0) on door panels
-- **Window rain shader** — rain droplets and streaks on glass (GLSL, Three.js `ShaderMaterial`)
+- **Window rain shader** — rain droplets on the windshield glass (road-refracting on WebGPU, shaded in the fallback)
 - **Dashboard glow** — emissive instrument cluster driven by speed and audio uniforms
 - **Convertible** — open-top variant; Limousine — starfield ceiling; Science Lab — sensor/data displays
 

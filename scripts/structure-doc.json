@@ -405,9 +405,6 @@
     "path": "src/car/interior/PostProcessingManager.ts"
   },
   {
-    "path": "src/car/interior/RainSystem.ts"
-  },
-  {
     "path": "src/car/interior/PerformanceProfiler.ts"
   },
   {

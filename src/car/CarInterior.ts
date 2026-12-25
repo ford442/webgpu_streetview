@@ -9,7 +9,6 @@ import { isShown, type InteractionHelper } from './interior/InteractionHelper';
 import { type GeometryFactory } from './interior/GeometryFactory';
 import { type LODManager } from './interior/LODManager';
 import type { PostProcessingManager } from './interior/PostProcessingManager';
-import { type RainSystem } from './interior/RainSystem';
 import { type DustMoteSystem } from './interior/DustMoteSystem';
 import { type WindowWeatherOverlay } from './interior/WindowWeatherOverlay';
 import { type InteriorMicroInteractions } from './interior/InteriorMicroInteractions';
@@ -99,7 +98,6 @@ export class CarInterior implements CarInteriorAssemblyHost {
     public geometryFactory!: GeometryFactory;
     public lodManager!: LODManager;
     public postProcessing?: PostProcessingManager;
-    public rainSystem?: RainSystem;
     public dustMoteSystem?: DustMoteSystem;
     public windowWeatherOverlay?: WindowWeatherOverlay;
     public microInteractions!: InteriorMicroInteractions;
@@ -167,7 +165,6 @@ export class CarInterior implements CarInteriorAssemblyHost {
         this.geometryFactory = boot.geometryFactory;
         this.lodManager = boot.lodManager;
         this.postProcessing = boot.postProcessing;
-        this.rainSystem = boot.rainSystem;
         this.dustMoteSystem = boot.dustMoteSystem;
         this.microInteractions = boot.microInteractions;
         this.profiler = boot.profiler;
@@ -389,10 +386,6 @@ export class CarInterior implements CarInteriorAssemblyHost {
         );
     }
 
-    public setRainActive(active: boolean): void {
-        if (this.rainSystem) this.rainSystem.setActive(active);
-    }
-
     public setWeatherAmbient(opts: {
         rainIntensity: number;
         wind: number;
@@ -424,7 +417,6 @@ export class CarInterior implements CarInteriorAssemblyHost {
 
     public setWeatherIntensity(rain: number): void {
         this.lightingManager?.setWeatherIntensity?.(rain);
-        this.rainSystem?.setActive(rain > 0.02);
         this.animator?.setAmbientState({ rainNorm: rain });
     }
 

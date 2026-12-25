@@ -174,7 +174,10 @@ export function buildSampleStorage(ctx: ScienceLabGeometryContext): void {
     const { labGroup, materials, sampleDrawers } = ctx;
     for (let i = 0; i < 3; i++) {
         const drawerGroup = new THREE.Group();
-        drawerGroup.position.set(-0.6, 0.45 + i * 0.25, -0.8);
+        // Behind the driver's seat, level with the rack across the aisle. At local z -0.8
+        // the stack stood on the driver's lap, its side burnt white by the dash light.
+        drawerGroup.name = 'labSampleDrawer';
+        drawerGroup.position.set(-0.6, 0.45 + i * 0.25, 0.25);
         labGroup.add(drawerGroup);
         sampleDrawers.push(drawerGroup);
 

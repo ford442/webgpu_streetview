@@ -2,7 +2,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { WindowWeatherOverlay } from './WindowWeatherOverlay';
-import { createWindowWeatherOverlayUniforms } from '../../shaders/windowWeatherOverlay';
+import {
+  createWindowWeatherOverlayUniforms,
+  windowWeatherOverlayFragment,
+} from '../../shaders/windowWeatherOverlay';
+import { FINE_DROPS, LARGE_DROPS } from '../../shaders/glassDroplets';
 import {
   createNeutralRoadLook,
   publishRoadFrameSource,
@@ -32,6 +36,28 @@ describe('WindowWeatherOverlay wiper phase', () => {
     expect(overlayPhase(overlay)).toBeCloseTo(0.25);
     overlay.setWipersActive(true, 0.6);
     expect(overlayPhase(overlay)).toBeCloseTo(0.6);
+    overlay.dispose();
+  });
+});
+
+describe('the decal draws the shared droplet pattern', () => {
+  it('hands the GLSL both layers, as float literals', () => {
+    // An integer literal is a compile error in GLSL ES, and only on the WebGL cabin.
+    const calls = [...windowWeatherOverlayFragment.matchAll(
+      /= droplets\(g, (\S+), (\S+), clamp\(rainIntensity \* (\S+), 0\.0, 1\.0\) \* (\S+), (\S+), (\S+), (\S+)\);/g,
+    )].map((m) => m.slice(1));
+    expect(calls.map((args) => args.map(Number))).toEqual(
+      [FINE_DROPS, LARGE_DROPS].map((l) => [
+        l.scale, l.seed, l.coverageGain, l.coverageMax, l.radiusMin, l.radiusMax, l.rate,
+      ]),
+    );
+    for (const arg of calls.flat()) expect(arg).toMatch(/^\d+\.\d+$/);
+  });
+
+  it('knows the glass proportions, so the drops are round', () => {
+    const overlay = new WindowWeatherOverlay(glass());
+    const { defines } = overlay.getMesh().material as THREE.ShaderMaterial;
+    expect(Number(defines!.GLASS_ASPECT)).toBeCloseTo(1.9 / 0.75, 3);
     overlay.dispose();
   });
 });

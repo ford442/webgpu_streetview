@@ -19,9 +19,13 @@ import type { RearviewMirrorUniforms } from '../../shaders/rearviewMirrorGlass';
 import type { VanityMirrorUniforms } from '../../shaders/vanityMirror';
 import type { WindowWeatherOverlayUniforms } from '../../shaders/windowWeatherOverlay';
 import type { CupLiquidUniforms } from '../../shaders/cupLiquid';
+import { DROPLET_SHADE } from '../../shaders/glassDroplets';
 import {
     WorldPlaneClippingGroup,
     createWindshieldPortalTslMaterial,
+    dropletField,
+    dropletGlint,
+    dropletRim,
 } from './cabinPortalMaterial';
 
 const {
@@ -31,9 +35,7 @@ const {
     atan,
     clamp,
     distance,
-    dot,
     float,
-    fract,
     length,
     max,
     mix,
@@ -159,7 +161,7 @@ function createRearviewMirrorTslMaterial(): UniformMaterial<RearviewMirrorUnifor
     });
 }
 
-function createWindowWeatherOverlayTslMaterial(): UniformMaterial<WindowWeatherOverlayUniforms> {
+function createWindowWeatherOverlayTslMaterial(glassAspect: number): UniformMaterial<WindowWeatherOverlayUniforms> {
     const timeU = uniform(0);
     const rainIntensity = uniform(0);
     const condensation = uniform(0);
@@ -172,28 +174,8 @@ function createWindowWeatherOverlayTslMaterial(): UniformMaterial<WindowWeatherO
     material.side = THREE.DoubleSide;
     material.outputNode = Fn(() => {
         const vUv = uv();
-        const hash = (x: ReturnType<typeof float>, y: ReturnType<typeof float> = float(0)) =>
-            fract(sin(dot(vec2(x, y), vec2(127.1, 311.7))).mul(43758.5453));
-
-        const streak = (seed: number) => {
-            const seedF = float(seed);
-            const fall = fract(timeU.mul(hash(seedF).mul(0.2).add(0.25)).add(seedF));
-            const p = vec2(hash(seedF, float(1.0)), float(1.0).sub(fall));
-            const dx = vUv.x.sub(p.x).abs();
-            const dy = vUv.y.sub(p.y);
-            const body = smoothstep(float(0.004), float(0.0), dx)
-                .mul(smoothstep(float(0.06), float(0.0), dy))
-                .mul(smoothstep(float(-0.01), float(0.0), dy.sub(0.055)));
-            const head = smoothstep(float(0.008), float(0.0), length(vUv.sub(p)));
-            const gated = step(seedF, rainIntensity.mul(18.0));
-            return max(body, head).mul(gated);
-        };
-
-        const rain = float(0).toVar();
-        for (let i = 1; i <= 18; i++) {
-            rain.addAssign(streak(i));
-        }
-        rain.assign(clamp(rain, 0.0, 1.0));
+        const drop = dropletField(vec2(vUv.x.mul(glassAspect), vUv.y), timeU, rainIntensity, float(1));
+        const unit = drop.d.div(drop.rGlass.max(float(1e-5)));
 
         const mist = condensation.mul(
             float(0.35).add(
@@ -220,11 +202,24 @@ function createWindowWeatherOverlayTslMaterial(): UniformMaterial<WindowWeatherO
         );
         const wiperClear = max(arc, arc2).mul(wiperActive);
 
-        rain.assign(rain.mul(float(1.0).sub(wiperClear.mul(0.92))));
+        const inside = drop.inside.mul(float(1.0).sub(wiperClear.mul(0.92)));
         const mistCleared = mist.mul(float(1.0).sub(wiperClear.mul(0.75)));
-        const color = mix(vec3(0.75, 0.88, 1.0), vec3(0.92, 0.95, 1.0), mistCleared);
-        const alpha = clamp(rain.mul(0.55).add(mistCleared.mul(0.35)), 0.0, 0.75);
-        return vec4(color, alpha);
+
+        // A drop shades what is behind it and carries one small glint. It has no
+        // colour of its own: painted drops stay daylight-bright at night.
+        const [topLo, topHi] = DROPLET_SHADE.topEdges;
+        const shade = inside.mul(
+            dropletRim(drop.rn).add(smoothstep(float(topLo), float(topHi), unit.y).mul(DROPLET_SHADE.top)),
+        );
+        const glint = inside.mul(dropletGlint(unit));
+        const film = mistCleared.mul(0.35);
+        const filmColor = mix(vec3(0.75, 0.88, 1.0), vec3(0.92, 0.95, 1.0), mistCleared);
+
+        // Film, then shade, then glint, as one "over" layer.
+        const behindGlint = shade.oneMinus().mul(glint.oneMinus());
+        const alpha = film.oneMinus().mul(behindGlint).oneMinus();
+        const premultiplied = filmColor.mul(film).mul(behindGlint).add(vec3(glint));
+        return vec4(premultiplied.div(alpha.max(float(1e-4))), alpha);
     })();
 
     const wiperActiveUniform: WindowWeatherOverlayUniforms['wiperActive'] = {
