@@ -21,10 +21,13 @@ export interface GaugeLayoutConfig {
 }
 
 export interface SteeringWheelConfig {
+  /** Wheel centre (hub face). The column runs from here down the wheel's axis. */
   position: Vec3;
-  columnPosition: Vec3;
   rimRadius: number;
-  /** Wheel plane tilt (radians, rotation.x on the rim). */
+  /**
+   * Column rake, radians back from vertical: the wheel's axis is
+   * `(0, cos tilt, sin tilt)`, pointing out of the wheel at the driver.
+   */
   tilt: number;
 }
 
@@ -53,12 +56,15 @@ export interface GaugeLayoutOverrides {
 
 export interface SteeringWheelOverrides {
   position?: Partial<Vec3>;
-  columnPosition?: Partial<Vec3>;
   rimRadius?: number;
   tilt?: number;
 }
 
-/** Sedan defaults — lowered cluster + smaller wheel to clear lower FOV. */
+/**
+ * Sedan defaults. The wheel is centred on the driver's sight line to the
+ * cluster and sits low enough that both dials show through the upper half of
+ * the rim (`vehicleLayout.test.ts`); the rim top stays under the dash top.
+ */
 export const DEFAULT_GAUGE_LAYOUT: GaugeLayoutConfig = {
   speed: { x: -0.48, y: 0.70, z: -0.84 },
   tacho: { x: -0.18, y: 0.70, z: -0.84 },
@@ -74,9 +80,8 @@ export const DEFAULT_GAUGE_LAYOUT: GaugeLayoutConfig = {
 };
 
 export const DEFAULT_STEERING_WHEEL: SteeringWheelConfig = {
-  position: { x: -0.35, y: 0.86, z: -0.52 },
-  columnPosition: { x: -0.35, y: 0.70, z: -0.62 },
-  rimRadius: 0.15,
+  position: { x: -0.32, y: 0.79, z: -0.52 },
+  rimRadius: 0.18,
   tilt: Math.PI * 0.35,
 };
 
@@ -106,7 +111,6 @@ export function resolveSteeringWheel(config: { steeringWheel?: SteeringWheelOver
     ...DEFAULT_STEERING_WHEEL,
     ...partial,
     position: { ...DEFAULT_STEERING_WHEEL.position, ...partial.position },
-    columnPosition: { ...DEFAULT_STEERING_WHEEL.columnPosition, ...partial.columnPosition },
   };
 }
 

@@ -21,9 +21,9 @@ describe('vehicleLayout', () => {
   it('resolveSteeringWheel merges position overrides', () => {
     const lab = getVehicleConfig('science-lab');
     const wheel = resolveSteeringWheel(lab);
-    expect(wheel.rimRadius).toBe(0.14);
+    expect(wheel.rimRadius).toBe(0.18);
     expect(wheel.position.x).toBe(DEFAULT_STEERING_WHEEL.position.x);
-    expect(wheel.position.y).toBe(0.88);
+    expect(wheel.position.y).toBe(0.80);
   });
 
   it('resolveCameraFov returns per-vehicle endpoints', () => {

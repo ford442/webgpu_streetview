@@ -154,14 +154,28 @@ export class CarInteriorGlazingBuilder {
             this.interiorGroup.add(defroster);
         }
 
-        const parcelShelfGeo = new THREE.BoxGeometry(1.8, 0.05, 0.5);
-        const parcelShelfMat = new THREE.MeshStandardMaterial({
+        // The parcel shelf is the ledge under the rear glass, behind the seat
+        // backs (their rear face is z 0.56). It used to be a 0.5 m slab at
+        // y 1.08 reaching forward to z 0.15: a lid over both front seats, a
+        // hand's width under the driver's eyes, that hid the seats, the lap
+        // and the lower half of the steering wheel on any downward look.
+        const rearTrimMat = new THREE.MeshStandardMaterial({
+            name: 'rearTrim',
             color: 0x2a2a2a,
             roughness: 0.9,
         });
-        const parcelShelf = new THREE.Mesh(parcelShelfGeo, parcelShelfMat);
-        parcelShelf.position.set(0, 1.08, 0.4);
+        const parcelShelf = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.05, 0.1), rearTrimMat);
+        parcelShelf.name = 'parcelShelf';
+        parcelShelf.position.set(0, 1.08, 0.61);
         this.interiorGroup.add(parcelShelf);
+
+        // Rear bulkhead from the floor (y 0.35) up to the shelf. The slab was
+        // also the only thing between the cabin and the road behind the
+        // seats; without a wall here the panorama shows under the rear glass.
+        const bulkhead = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.76, 0.03), rearTrimMat);
+        bulkhead.name = 'rearBulkhead';
+        bulkhead.position.set(0, 0.725, 0.665);
+        this.interiorGroup.add(bulkhead);
 
         return rearGlassMesh;
     }
