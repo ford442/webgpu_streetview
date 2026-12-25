@@ -140,6 +140,22 @@ export function sunIntensityUnderWeather(base: number, rain: number, effectiveNi
   return base * (1 - Math.max(0, Math.min(1, rain)) * 0.75) * day;
 }
 
+/**
+ * Peak opacity of the low-sun shaft cards (`SunShafts`). They add in linear
+ * light, where dash and leather sit around 0.02–0.08, and at a low sun they lie
+ * almost flat between the driver's eye and the dash. At the old 0.14 they
+ * out-shone everything behind them: a flat brown haze, not shafts.
+ */
+const SUN_SHAFT_PEAK = 0.04;
+
+/** Shaft opacity: a low-sun band, in above ~1° of altitude and gone by ~25°; rain kills it. */
+export function sunShaftOpacity(altitudeRad: number, rain: number): number {
+  if (altitudeRad <= 0.02) return 0;
+  const sinAlt = Math.sin(altitudeRad);
+  const lowSun = Math.min(1, sinAlt / 0.06) * Math.max(0, Math.min(1, 1 - (sinAlt - 0.1) / 0.32));
+  return SUN_SHAFT_PEAK * lowSun * (1 - Math.max(0, Math.min(1, rain)) * 0.85);
+}
+
 /** Linear RGB, 0–1 per channel. */
 export type LinearRgb = readonly [number, number, number];
 

@@ -712,8 +712,10 @@ switch the cabin to linear working-space output — reads the backing
 null-guarded), and publishes it on the single-slot
 `renderer/cabinOverlayRegistry.ts`. `Renderer` encodes `CabinCompositePass`
 right after the weather pass on the same swap-chain view (`loadOp: 'load'`,
-premultiplied source-over — three's `NormalBlending` over a transparent clear
-leaves premultiplied texels, exactly what CSS compositing consumed). Still one
+premultiplied source-over). three premultiplies in linear light and sRGB-encodes
+afterwards, so `cabin-composite.wesl`'s `coverageEncoded` turns `encode(c·a)`
+into `encode(c)·a` before blending over the already-encoded swap chain; without
+it the 8 % windshield tint bleaches the daytime sky. Still one
 `requestDevice`, still one `configureCanvasContext`, and with no cabin
 registered the pass is not encoded at all, so free-look frames are unchanged.
 Consequences worth knowing:

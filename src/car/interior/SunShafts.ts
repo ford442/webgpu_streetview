@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { sunShaftOpacity } from './cabinLightingRamps';
 
 /**
  * SunShafts — fake volumetric light shafts through the side windows.
@@ -20,9 +21,6 @@ export class SunShafts {
     private texture: THREE.CanvasTexture;
     private geometry: THREE.PlaneGeometry;
     private clock = 0;
-
-    /** Peak card opacity (per-side strength scales down from here). */
-    private static readonly MAX_OPACITY = 0.14;
 
     constructor(private reducedMotion: boolean) {
         this.group = new THREE.Group();
@@ -111,12 +109,6 @@ export class SunShafts {
     ): void {
         this.clock += Math.min(Math.max(dt, 0), 0.1);
 
-        // Shafts exist in a low-sun band: ramp in above ~1°, gone by ~25°.
-        const sinAlt = Math.sin(sunAltitude);
-        const lowSun = sunAltitude <= 0.02
-            ? 0
-            : Math.min(1, sinAlt / 0.06) * Math.max(0, Math.min(1, 1 - (sinAlt - 0.1) / 0.32));
-
         // Sun direction in the car's frame: which window does it shine through?
         const sunHeading = sunAzimuth + Math.PI;
         const relative = sunHeading - carHeadingRad;
@@ -124,9 +116,8 @@ export class SunShafts {
         const rightStrength = Math.max(0, localX);
         const leftStrength = Math.max(0, -localX);
 
-        const weather = 1 - Math.max(0, Math.min(1, rain)) * 0.85;
         const flicker = this.reducedMotion ? 1 : 1 + Math.sin(this.clock * 0.7) * 0.06;
-        const base = SunShafts.MAX_OPACITY * lowSun * weather * flicker;
+        const base = sunShaftOpacity(sunAltitude, rain) * flicker;
 
         this.leftMat.opacity = base * leftStrength;
         this.rightMat.opacity = base * rightStrength;

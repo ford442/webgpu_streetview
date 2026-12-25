@@ -7,6 +7,22 @@ import { applyHeadlinerBounce, buildDomeLamp } from './CabinDomeLamp';
 /** Half height of the dome switch tile; its top face touches the headliner. */
 const DOME_SWITCH_HALF_HEIGHT = 0.004;
 
+/**
+ * Lower body panels (metres, car-body space): they join the floor (y 0.35) to the
+ * door cards (bottom y 0.4, front z -0.9) and close the cabin behind the dash
+ * block (back face z -1.25) and up to the rear bulkhead (z 0.65).
+ */
+const LOWER_BODY = {
+    halfW: 1.0,
+    floorY: 0.34,
+    sillTop: 0.42,
+    /** Just under the dash block's top, so nothing shows above it. */
+    top: 0.98,
+    doorFront: -0.88,
+    front: -1.245,
+    rear: 0.66,
+} as const;
+
 export interface CarInteriorShellResult {
     domeLightFixtureMesh: THREE.Mesh;
     domeSwitchMesh: THREE.Mesh;
@@ -41,6 +57,7 @@ export class CarInteriorShellBuilder {
     /** Floor, mats, and roof. Runs before the variant plugins. */
     public buildCabin(): void {
         this.buildFloor();
+        this.buildLowerBody();
         this.buildFloorMats();
         if (this.vehicleConfig.hasRoof) this.buildRoof();
     }
@@ -67,6 +84,41 @@ export class CarInteriorShellBuilder {
         floor.rotation.set(-Math.PI / 2, 0, 0);
         floor.position.set(0, 0.35, 0);
         this.interiorGroup.add(floor);
+    }
+
+    /**
+     * Firewall, footwell sides and sills. The door cards start at y 0.4 and
+     * z -0.9 and the dash block ends at y 0.6, so without these the road showed
+     * through under the dash, beside the cluster and along the door bottoms: at
+     * night with the headlights on, those slivers were the brightest thing in
+     * the cabin. Built at every quality tier.
+     */
+    private buildLowerBody(): void {
+        const trimMat = new THREE.MeshStandardMaterial({
+            name: 'lowerBodyTrim',
+            color: 0x141414,
+            roughness: 0.95,
+            metalness: 0.0,
+        });
+        const { floorY, sillTop, doorFront, front, rear, halfW, top } = LOWER_BODY;
+        const panel = (name: string, w: number, h: number, d: number, x: number, y: number, z: number) => {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), trimMat);
+            mesh.name = name;
+            mesh.position.set(x, y, z);
+            this.interiorGroup.add(mesh);
+        };
+
+        panel('firewall', halfW * 2, top - floorY, 0.02, 0, (top + floorY) / 2, front);
+        for (const side of [-1, 1]) {
+            panel(
+                'footwellSide', 0.06, top - floorY, doorFront - front,
+                side * halfW, (top + floorY) / 2, (doorFront + front) / 2,
+            );
+            panel(
+                'sill', 0.08, sillTop - floorY, rear - doorFront,
+                side * halfW, (sillTop + floorY) / 2, (rear + doorFront) / 2,
+            );
+        }
     }
 
     private buildFloorMats(): void {

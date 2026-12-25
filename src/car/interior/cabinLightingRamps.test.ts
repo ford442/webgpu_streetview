@@ -26,6 +26,7 @@ import {
   sunSideFromBearing,
   sunStrengthFromAltitude,
   sunIntensityUnderWeather,
+  sunShaftOpacity,
   variantFillScale,
   windowFillBalance,
 } from './cabinLightingRamps';
@@ -524,5 +525,26 @@ describe('variant plugin fill', () => {
     for (let n = 0; n < 1; n += 0.1) {
       expect(variantFillScale(n + 0.1)).toBeLessThanOrEqual(variantFillScale(n));
     }
+  });
+});
+
+describe('sun shafts', () => {
+  it('exist only while the sun is low', () => {
+    expect(sunShaftOpacity(-0.2, 0)).toBe(0);
+    expect(sunShaftOpacity(0.02, 0)).toBe(0);
+    expect(sunShaftOpacity(0.6, 0)).toBe(0);
+    expect(sunShaftOpacity(0.08, 0)).toBeGreaterThan(0.02);
+  });
+
+  it('never add more light than the dark dash behind them reflects', () => {
+    // Two overlapping cards, 0.9 at the texture's brightest, over a dash at ~0.08 linear.
+    for (let alt = 0; alt < 1; alt += 0.02) {
+      expect(2 * 0.9 * sunShaftOpacity(alt, 0)).toBeLessThan(0.08);
+    }
+  });
+
+  it('fade out in rain', () => {
+    expect(sunShaftOpacity(0.08, 1)).toBeLessThan(sunShaftOpacity(0.08, 0) * 0.2);
+    expect(sunShaftOpacity(0.08, 5)).toBe(sunShaftOpacity(0.08, 1));
   });
 });
