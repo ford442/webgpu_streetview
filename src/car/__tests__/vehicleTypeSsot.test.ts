@@ -1,7 +1,11 @@
 import * as THREE from 'three';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { ConvertibleMode } from '../variants/ConvertibleMode';
-import { VEHICLE_LIST, type VehicleType } from '../VehicleManager';
+import { buildInteriorLighting } from '../interior/LightingBuilder';
+import { VEHICLE_LIST, VEHICLES, type VehicleType } from '../VehicleManager';
+
+// No renderer here: the light rig is built for its positions only.
+vi.mock('../interior/cabinPmrem', () => ({ createCabinPmrem: () => null }));
 
 /**
  * `ConvertibleMode` used to declare its own two-value vehicle enum, distinct
@@ -50,6 +54,27 @@ describe('VehicleType SSOT — ConvertibleMode accepts VehicleManager types', ()
             expect(mode.isConvertibleOpen()).toBe(false);
             expect(roofGroup.visible).toBe(true);
         }
+    });
+
+    it('keeps the sport trim clear of the lap-level dash light', () => {
+        // A panel this close to the point light burns brighter than the cluster at night.
+        const scene = new THREE.Scene();
+        const interiorGroup = new THREE.Group();
+        const roofGroup = new THREE.Group();
+        scene.add(interiorGroup, roofGroup);
+        new ConvertibleMode(scene, interiorGroup, roofGroup).setVehicleType('convertible');
+        const renderer = {} as Parameters<typeof buildInteriorLighting>[2];
+        const { dashLight } = buildInteriorLighting(new THREE.Scene(), new THREE.Group(), renderer, VEHICLES.convertible);
+
+        const cap = interiorGroup.getObjectByName('sportConsoleCap')!;
+        const near: string[] = [];
+        interiorGroup.traverse((o) => {
+            if (!(o instanceof THREE.Mesh)) return;
+            const d = new THREE.Box3().setFromObject(o).distanceToPoint(dashLight.position);
+            if (d < 0.2) near.push(`${o.name} ${d.toFixed(2)}`);
+        });
+        expect(cap).toBeDefined();
+        expect(near).toEqual([]);
     });
 
     it('refuses to toggle the roof on a roofed vehicle', () => {

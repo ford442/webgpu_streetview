@@ -1,5 +1,13 @@
 import * as THREE from 'three';
 
+/** Whether `obj` is drawn: it and every ancestor are visible. */
+export function isShown(obj: THREE.Object3D): boolean {
+  for (let o: THREE.Object3D | null = obj; o; o = o.parent) {
+    if (!o.visible) return false;
+  }
+  return true;
+}
+
 /**
  * Cached raycaster + NDC conversion for dashboard hit-tests.
  * Re-uses the same Raycaster instance across frames to avoid GC pressure.

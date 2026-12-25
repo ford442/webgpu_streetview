@@ -138,11 +138,13 @@ export class SportDashboard {
     trim.position.set(0, 0.82, -0.9);
     this.sportElements.add(trim);
 
-    // Carbon fiber center console extension
-    const consoleGeo = new THREE.BoxGeometry(0.25, 0.4, 0.9);
-    const console = new THREE.Mesh(consoleGeo, carbonMat);
-    console.position.set(0, 0.55, 0.1);
-    this.sportElements.add(console);
+    // Carbon cap on the centre console (its top is y 0.725, z -0.1…0.7). It was
+    // a full-height block that ran forward to z -0.35, 12 cm beside the
+    // lap-level dash light: at night its side face burned as a pale wedge.
+    const consoleCap = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.02, 0.78), carbonMat);
+    consoleCap.name = 'sportConsoleCap';
+    consoleCap.position.set(0, 0.733, 0.3);
+    this.sportElements.add(consoleCap);
 
     // Sport gauge pod (triple gauge setup)
     const podGeo = new THREE.BoxGeometry(CONVERTIBLE_POD.w, CONVERTIBLE_POD.h, 0.15);

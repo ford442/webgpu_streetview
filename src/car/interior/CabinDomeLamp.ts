@@ -84,19 +84,37 @@ export function applyHeadlinerBounce(
 }
 
 /** Shallow downward cap with planar UVs, so the lens map is radial. */
-function lensGeometry(): THREE.BufferGeometry {
-  const sphereRadius = (DOME_LENS_RADIUS ** 2 + LENS_SAG ** 2) / (2 * LENS_SAG);
+function lensGeometry(radius: number, sag: number, segments: number): THREE.BufferGeometry {
+  const sphereRadius = (radius ** 2 + sag ** 2) / (2 * sag);
   const cap = new THREE.SphereGeometry(
-    sphereRadius, 48, 6, 0, Math.PI * 2, 0, Math.asin(DOME_LENS_RADIUS / sphereRadius),
+    sphereRadius, segments, 6, 0, Math.PI * 2, 0, Math.asin(radius / sphereRadius),
   );
-  cap.translate(0, LENS_SAG - sphereRadius, 0);
+  cap.translate(0, sag - sphereRadius, 0);
   cap.rotateX(Math.PI);
   const pos = cap.getAttribute('position');
   const uv = cap.getAttribute('uv');
   for (let i = 0; i < pos.count; i++) {
-    uv.setXY(i, 0.5 + pos.getX(i) / (2 * DOME_LENS_RADIUS), 0.5 + pos.getZ(i) / (2 * DOME_LENS_RADIUS));
+    uv.setXY(i, 0.5 + pos.getX(i) / (2 * radius), 0.5 + pos.getZ(i) / (2 * radius));
   }
   return cap;
+}
+
+/** Unlit lens; `CarInteriorLightingManager` raises `emissiveIntensity` with the dome toggle. */
+function lensMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({
+    // Dark smoked lens. A cream albedo stays a pale disc when the
+    // lamp is off, because the dash spill still lights it.
+    color: 0x2a241c,
+    emissive: DOME_LAMP_COLOR,
+    emissiveIntensity: 0,
+    emissiveMap: emissiveMap(64, (u, v) => domeLensProfile(Math.hypot(u - 0.5, v - 0.5) * 2)),
+    roughness: 0.42,
+    metalness: 0.02,
+  });
+}
+
+function bezelMaterial(): THREE.MeshStandardMaterial {
+  return new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.55, envMapIntensity: 0.4 });
 }
 
 /**
@@ -113,16 +131,7 @@ export function buildDomeLamp(opts: {
 }): { lens: THREE.Mesh; glowSprites: CabinGlowSprite[] } {
   const { mount, headlinerY, quality, reducedMotion } = opts;
 
-  const lens = new THREE.Mesh(lensGeometry(), new THREE.MeshStandardMaterial({
-    // Dark smoked lens. A cream albedo stays a pale disc when the
-    // lamp is off, because the dash spill still lights it.
-    color: 0x2a241c,
-    emissive: DOME_LAMP_COLOR,
-    emissiveIntensity: 0,
-    emissiveMap: emissiveMap(64, (u, v) => domeLensProfile(Math.hypot(u - 0.5, v - 0.5) * 2)),
-    roughness: 0.42,
-    metalness: 0.02,
-  }));
+  const lens = new THREE.Mesh(lensGeometry(DOME_LENS_RADIUS, LENS_SAG, 48), lensMaterial());
   lens.name = 'domeLens';
   lens.position.set(DOME_LAMP.x, headlinerY - 0.003, DOME_LAMP.z);
   // Layer 1, which the cabin camera enables (see CarInteriorBootstrap).
@@ -131,7 +140,7 @@ export function buildDomeLamp(opts: {
 
   const bezel = new THREE.Mesh(
     new THREE.TorusGeometry(DOME_LENS_RADIUS + BEZEL_TUBE * 0.6, BEZEL_TUBE, 8, 48),
-    new THREE.MeshStandardMaterial({ color: 0x2b2b2f, roughness: 0.55, envMapIntensity: 0.4 }),
+    bezelMaterial(),
   );
   bezel.name = 'domeBezel';
   bezel.rotation.x = Math.PI / 2;
@@ -152,4 +161,57 @@ export function buildDomeLamp(opts: {
   halo.mesh.rotation.set(-Math.PI / 2, 0, 0);
   mount.add(halo.mesh);
   return { lens, glowSprites: [halo] };
+}
+
+/** Map-lamp pod on the windshield header (`CarInteriorGlazingBuilder`'s top bar, underside y 1.57). */
+const HEADER_POD = { y: 1.56, z: -0.845, w: 0.27, h: 0.03, d: 0.09 } as const;
+/** The pod's face turns this far from straight down toward the seats (radians). */
+const HEADER_POD_TILT = 0.6;
+const HEADER_LENS = { x: 0.085, radius: 0.034, sag: 0.006 } as const;
+
+/**
+ * The dome lamp of a car without a roof: twin map lamps on the windshield
+ * header, either side of the mirror stem, with the switch between them. An open
+ * car has no headliner to carry the big lens, so the dome button used to light
+ * the cabin from an empty sky. The lenses share one material, so the lighting
+ * manager drives both through `lens`.
+ *
+ * No halo quad and no headliner bounce: there is only sky behind the header, and
+ * an additive card would hang in it. `LightingBuilder`'s dome spot is not moved
+ * either. It stands for the light the seats throw back as well as the lamps, and
+ * from the header it would burn the dash top 0.4 m below.
+ */
+export function buildHeaderLamp(mount: THREE.Group, switchMesh: THREE.Mesh): THREE.Mesh {
+  const pod = new THREE.Group();
+  pod.name = 'headerLamp';
+  pod.position.set(0, HEADER_POD.y, HEADER_POD.z);
+  pod.rotation.x = -HEADER_POD_TILT;
+  mount.add(pod);
+
+  const trim = bezelMaterial();
+  const housing = new THREE.Mesh(new THREE.BoxGeometry(HEADER_POD.w, HEADER_POD.h, HEADER_POD.d), trim);
+  housing.name = 'headerLampHousing';
+  pod.add(housing);
+
+  const face = -HEADER_POD.h / 2;
+  const lensMat = lensMaterial();
+  const lensGeo = lensGeometry(HEADER_LENS.radius, HEADER_LENS.sag, 32);
+  const bezelGeo = new THREE.TorusGeometry(HEADER_LENS.radius + 0.002, 0.004, 8, 32);
+  const [lens] = [HEADER_LENS.x, -HEADER_LENS.x].map((x) => {
+    const mesh = new THREE.Mesh(lensGeo, lensMat);
+    mesh.name = 'domeLens';
+    mesh.position.set(x, face - 0.001, 0);
+    mesh.layers.set(1);
+    const bezel = new THREE.Mesh(bezelGeo, trim);
+    bezel.name = 'domeBezel';
+    bezel.rotation.x = Math.PI / 2;
+    bezel.position.set(x, face, 0);
+    pod.add(mesh, bezel);
+    return mesh;
+  });
+
+  // Clear of the mirror stem, which comes through the middle of the pod.
+  switchMesh.position.set(0.032, face - 0.003, 0);
+  pod.add(switchMesh);
+  return lens!;
 }

@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { type VehicleConfig } from '../VehicleManager';
 import { createGlassMaterial } from './glassMaterial';
 import { type CabinGlowSprite } from './CabinEmitterGlow';
-import { applyHeadlinerBounce, buildDomeLamp } from './CabinDomeLamp';
+import { applyHeadlinerBounce, buildDomeLamp, buildHeaderLamp } from './CabinDomeLamp';
 
 /** Half height of the dome switch tile; its top face touches the headliner. */
 const DOME_SWITCH_HALF_HEIGHT = 0.004;
@@ -36,7 +36,8 @@ export interface CarInteriorShellResult {
  * The cabin box itself: floor, floor mats, roof, and the dome light.
  *
  * The dome lamp, its glow and its switch all mount on `roofGroup`, so they ride
- * the roof open/close animation and are gone when the roof is (convertible).
+ * the roof open/close animation. A vehicle without a roof gets map lamps on the
+ * windshield header instead (`buildHeaderLamp`), on the car body.
  * Emissive intensities start at 0 — `CarInteriorLightingManager` raises them.
  */
 export class CarInteriorShellBuilder {
@@ -215,20 +216,27 @@ export class CarInteriorShellBuilder {
     }
 
     private buildDomeLightFixture(): CarInteriorShellResult {
-        const { lens, glowSprites } = buildDomeLamp({
-            mount: this.roofGroup,
-            headlinerY: this.headlinerY,
-            quality: this.quality,
-            reducedMotion: this.reducedMotion,
-        });
-
-        const switchGeo = new THREE.BoxGeometry(0.04, DOME_SWITCH_HALF_HEIGHT * 2, 0.04);
+        const roofed = this.vehicleConfig.hasRoof;
+        const switchSize = roofed ? 0.04 : 0.022;
+        const switchGeo = new THREE.BoxGeometry(switchSize, DOME_SWITCH_HALF_HEIGHT * 2, switchSize);
         const switchMat = new THREE.MeshStandardMaterial({
             color: 0x333333, roughness: 0.7, metalness: 0.1,
             emissive: 0x111100, emissiveIntensity: 0,
         });
         const domeSwitchMesh = new THREE.Mesh(switchGeo, switchMat);
         domeSwitchMesh.name = 'domeSwitch';
+
+        if (!roofed) {
+            const headerLens = buildHeaderLamp(this.interiorGroup, domeSwitchMesh);
+            return { domeLightFixtureMesh: headerLens, domeSwitchMesh, glowSprites: [], headlinerMat: null };
+        }
+
+        const { lens, glowSprites } = buildDomeLamp({
+            mount: this.roofGroup,
+            headlinerY: this.headlinerY,
+            quality: this.quality,
+            reducedMotion: this.reducedMotion,
+        });
         domeSwitchMesh.position.set(-0.15, this.headlinerY - DOME_SWITCH_HALF_HEIGHT, -0.1);
         this.roofGroup.add(domeSwitchMesh);
 

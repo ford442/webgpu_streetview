@@ -2,6 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { VEHICLE_LIST, VEHICLES, type VehicleConfig } from '../VehicleManager';
+import { CarInteriorDetailProps } from './CarInteriorDetailProps';
+import { CarInteriorGlazingBuilder } from './CarInteriorGlazingBuilder';
+import type { CarInteriorMaterials } from './CarInteriorMaterials';
+import { isShown } from './InteractionHelper';
 import { CarInteriorShellBuilder } from './CarInteriorShellBuilder';
 import { CarInteriorLightingManager } from './CarInteriorLightingManager';
 import { domeLensProfile, headlinerBounceProfile } from './CabinDomeLamp';
@@ -16,6 +20,7 @@ function buildShell(config: VehicleConfig, quality: Quality = 'medium') {
   shell.buildCabin();
   const dome = shell.buildDomeLight();
   roofGroup.updateMatrixWorld(true);
+  interiorGroup.updateMatrixWorld(true);
   return { interiorGroup, roofGroup, dome };
 }
 
@@ -59,11 +64,64 @@ describe('dome lamp', () => {
     expect(behind.distance - hits[0]!.distance).toBeLessThan(0.01);
   });
 
-  it('leaves nothing of the lamp on the car body when there is no roof', () => {
-    const { interiorGroup, dome } = buildShell(VEHICLES.convertible);
-    expect(dome.headlinerMat).toBeNull();
-    expect(interiorGroup.getObjectByName('domeSwitch')).toBeUndefined();
-    expect(interiorGroup.getObjectByName('domeLens')).toBeUndefined();
+  describe('without a roof (convertible)', () => {
+    const config = VEHICLES.convertible;
+    const lenses = (group: THREE.Group) => {
+      const found: THREE.Mesh[] = [];
+      group.traverse((o) => { if (o.name === 'domeLens') found.push(o as THREE.Mesh); });
+      return found;
+    };
+
+    it.each(['high', 'medium', 'low'] as const)('%s: the lamp and switch ride the windshield header, not the roof', (quality) => {
+      const { interiorGroup, roofGroup, dome } = buildShell(config, quality);
+      expect(roofGroup.children).toHaveLength(0);
+      expect(dome.headlinerMat).toBeNull();
+      expect(dome.glowSprites).toHaveLength(0);
+      expect(interiorGroup.getObjectByName('domeSwitch')).toBe(dome.domeSwitchMesh);
+
+      const pair = lenses(interiorGroup);
+      expect(pair).toHaveLength(2);
+      expect(pair).toContain(dome.domeLightFixtureMesh);
+      // One material, so the lighting manager lights both through one handle.
+      expect(pair[0]!.material).toBe(pair[1]!.material);
+      expect((pair[0]!.material as THREE.MeshStandardMaterial).emissiveIntensity).toBe(0);
+
+      // The housing bites into the header bar (y 1.57-1.63, z -0.93…-0.87).
+      const header = new THREE.Box3(new THREE.Vector3(-1, 1.57, -0.93), new THREE.Vector3(1, 1.63, -0.87));
+      const housing = new THREE.Box3().setFromObject(interiorGroup.getObjectByName('headerLampHousing')!);
+      expect(housing.intersectsBox(header)).toBe(true);
+    });
+
+    it('the driver sees a lit lens and the switch past the visor, mirror stem and header', () => {
+      const { interiorGroup, dome } = buildShell(config);
+      const mat = () => new THREE.MeshStandardMaterial({ side: THREE.DoubleSide });
+      const mats: CarInteriorMaterials = {
+        dashboard: mat(), leather: mat(), frame: mat(), metal: mat(),
+        glass: mat(), mirror: mat(), accent: mat(), chrome: new THREE.MeshPhysicalMaterial(),
+      };
+      new CarInteriorGlazingBuilder(interiorGroup, mats, 'medium').build();
+      CarInteriorDetailProps.build(interiorGroup, mats, 'medium');
+      interiorGroup.updateMatrixWorld(true);
+
+      const { x, y, z } = config.cameraPosition;
+      const eye = new THREE.Vector3(x, y, z + config.defaultSeatOffset);
+      const ray = new THREE.Raycaster();
+      ray.layers.enableAll();
+      const firstHit = (target: THREE.Object3D) => {
+        const at = new THREE.Box3().setFromObject(target).getCenter(new THREE.Vector3());
+        ray.set(eye, at.sub(eye).normalize());
+        return ray.intersectObject(interiorGroup, true)[0]?.object;
+      };
+      expect(firstHit(dome.domeLightFixtureMesh)).toBe(dome.domeLightFixtureMesh);
+      expect(firstHit(dome.domeSwitchMesh)).toBe(dome.domeSwitchMesh);
+    });
+  });
+
+  it('a switch on a hidden roof is not shown, so it cannot be clicked', () => {
+    const { roofGroup, dome } = buildShell(VEHICLES.sedan);
+    expect(isShown(dome.domeSwitchMesh)).toBe(true);
+    roofGroup.visible = false;
+    expect(isShown(dome.domeSwitchMesh)).toBe(false);
   });
 
   it('Low has no halo quad but still lights the headliner', () => {
