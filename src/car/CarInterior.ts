@@ -5,7 +5,7 @@ import { type PanoLocationInfo } from '../services/maps/panoLocation';
 import { type CarInteriorAnimator } from './interior/CarInteriorAnimator';
 import { type CarInteriorRenderer } from './interior/CarInteriorRenderer';
 import { type CarInteriorLightingManager } from './interior/CarInteriorLightingManager';
-import { type InteractionHelper } from './interior/InteractionHelper';
+import { isShown, type InteractionHelper } from './interior/InteractionHelper';
 import { type GeometryFactory } from './interior/GeometryFactory';
 import { type LODManager } from './interior/LODManager';
 import type { PostProcessingManager } from './interior/PostProcessingManager';
@@ -371,9 +371,9 @@ export class CarInterior implements CarInteriorAssemblyHost {
     }
 
     public isDomeSwitchHit(clientX: number, clientY: number): boolean {
-        // The switch rides the roof; a raycast ignores visibility, so an open
-        // convertible would otherwise have a live button in the sky.
-        if (!this.domeSwitchMesh || !this.roofGroup.visible) return false;
+        // A raycast ignores visibility, so a switch on a hidden roof or cabin
+        // would otherwise stay live.
+        if (!this.domeSwitchMesh || !isShown(this.domeSwitchMesh)) return false;
         return this.interaction.hitTest(
             clientX, clientY, this.canvas.getBoundingClientRect(),
             this.camera, this.domeSwitchMesh, false
