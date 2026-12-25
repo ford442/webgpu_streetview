@@ -1,30 +1,42 @@
 import * as THREE from 'three';
 import { type VehicleConfig } from '../VehicleManager';
 import { createGlassMaterial } from './glassMaterial';
-import { createCabinGlowSprite, type CabinGlowSprite } from './CabinEmitterGlow';
+import { type CabinGlowSprite } from './CabinEmitterGlow';
+import { applyHeadlinerBounce, buildDomeLamp } from './CabinDomeLamp';
+
+/** Half height of the dome switch tile; its top face touches the headliner. */
+const DOME_SWITCH_HALF_HEIGHT = 0.004;
 
 export interface CarInteriorShellResult {
     domeLightFixtureMesh: THREE.Mesh;
     domeSwitchMesh: THREE.Mesh;
     /** Dome glow sprite, when quality allows one. Appended to the shared list. */
     glowSprites: CabinGlowSprite[];
+    /** Roof material that shows the dome's bounce; null on a vehicle without a roof. */
+    headlinerMat: THREE.MeshStandardMaterial | null;
 }
 
 /**
  * The cabin box itself: floor, floor mats, roof, and the dome light.
  *
- * The dome fixture and its glow mount on `roofGroup` (so they ride the roof
- * open/close animation) while the wall switch stays on `interiorGroup`.
+ * The dome lamp, its glow and its switch all mount on `roofGroup`, so they ride
+ * the roof open/close animation and are gone when the roof is (convertible).
  * Emissive intensities start at 0 — `CarInteriorLightingManager` raises them.
  */
 export class CarInteriorShellBuilder {
+    private headlinerMat: THREE.MeshStandardMaterial | null = null;
+    /** Underside of the roof: the slab at 1.6, or the Cortianics glass at 1.58. */
+    private readonly headlinerY: number;
+
     constructor(
         private interiorGroup: THREE.Group,
         private roofGroup: THREE.Group,
         private vehicleConfig: VehicleConfig,
         private quality: 'high' | 'medium' | 'low',
         private reducedMotion: boolean = false,
-    ) {}
+    ) {
+        this.headlinerY = vehicleConfig.type === 'cortianics' ? 1.57 : 1.575;
+    }
 
     /** Floor, mats, and roof. Runs before the variant plugins. */
     public buildCabin(): void {
@@ -34,7 +46,7 @@ export class CarInteriorShellBuilder {
     }
 
     /**
-     * Dome fixture, its glow sprite, and the wall switch. Kept separate from
+     * Dome lamp, its glow sprite, and its switch. Kept separate from
      * `buildCabin` because it is the last thing built, so its glow sprite lands
      * at the end of the shared list the lighting manager walks.
      */
@@ -119,6 +131,8 @@ export class CarInteriorShellBuilder {
                 envMapIntensity: 0.12,
                 side: THREE.DoubleSide,
             });
+            applyHeadlinerBounce(roofFrameMat, 2.0, 2.0);
+            this.headlinerMat = roofFrameMat;
             const roofFrame = new THREE.Mesh(roofFrameGeo, roofFrameMat);
             roofFrame.position.set(0, 1.62, 0);
             this.roofGroup.add(roofFrame);
@@ -141,58 +155,31 @@ export class CarInteriorShellBuilder {
             envMapIntensity: 0.1,
             side: THREE.DoubleSide,
         });
+        applyHeadlinerBounce(roofMat, 2.0, 2.0);
+        this.headlinerMat = roofMat;
         const roof = new THREE.Mesh(roofGeo, roofMat);
         roof.position.set(0, 1.6, 0);
         this.roofGroup.add(roof);
     }
 
     private buildDomeLightFixture(): CarInteriorShellResult {
-        const mountGroup = this.roofGroup ?? this.interiorGroup;
-        const glowSprites: CabinGlowSprite[] = [];
-
-        const fixtureGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.012, 24);
-        const fixtureMat = new THREE.MeshStandardMaterial({
-            // Dark smoked lens. A cream albedo stays a pale disc when the
-            // lamp is off, because the dash spill still lights it.
-            color: 0x2a241c, emissive: 0xFFE8B0, emissiveIntensity: 0,
-            roughness: 0.42, metalness: 0.02,
+        const { lens, glowSprites } = buildDomeLamp({
+            mount: this.roofGroup,
+            headlinerY: this.headlinerY,
+            quality: this.quality,
+            reducedMotion: this.reducedMotion,
         });
-        const domeLightFixtureMesh = new THREE.Mesh(fixtureGeo, fixtureMat);
-        // Hangs just under the headliner (sedan roof slab underside is 1.575,
-        // the Cortianics glass 1.57). At 1.59 the disc sat inside the slab.
-        domeLightFixtureMesh.position.set(0, 1.56, 0.3);
-        // The dome light is centimetres away. It sits above this disc and
-        // points down, so the lens face is not lit by it; layer 1 keeps the
-        // emissive as the visible source if the light is ever moved below.
-        // The cabin camera enables layer 1 (see CarInteriorBootstrap).
-        domeLightFixtureMesh.layers.set(1);
-        mountGroup.add(domeLightFixtureMesh);
 
-        if (this.quality !== 'low') {
-            const domeGlow = createCabinGlowSprite({
-                kind: 'dome',
-                color: 0xffe8b0,
-                width: 0.42,
-                height: 0.42,
-                useShader: this.quality === 'high',
-                reducedMotion: this.reducedMotion,
-            });
-            domeGlow.mesh.position.set(0, 1.545, 0.3);
-            domeGlow.mesh.rotation.set(-Math.PI / 2, 0, 0);
-            mountGroup.add(domeGlow.mesh);
-            glowSprites.push(domeGlow);
-        }
-
-        const switchGeo = new THREE.BoxGeometry(0.04, 0.008, 0.04);
+        const switchGeo = new THREE.BoxGeometry(0.04, DOME_SWITCH_HALF_HEIGHT * 2, 0.04);
         const switchMat = new THREE.MeshStandardMaterial({
             color: 0x333333, roughness: 0.7, metalness: 0.1,
             emissive: 0x111100, emissiveIntensity: 0,
         });
         const domeSwitchMesh = new THREE.Mesh(switchGeo, switchMat);
         domeSwitchMesh.name = 'domeSwitch';
-        domeSwitchMesh.position.set(-0.15, 1.55, -0.1);
-        this.interiorGroup.add(domeSwitchMesh);
+        domeSwitchMesh.position.set(-0.15, this.headlinerY - DOME_SWITCH_HALF_HEIGHT, -0.1);
+        this.roofGroup.add(domeSwitchMesh);
 
-        return { domeLightFixtureMesh, domeSwitchMesh, glowSprites };
+        return { domeLightFixtureMesh: lens, domeSwitchMesh, glowSprites, headlinerMat: this.headlinerMat };
     }
 }

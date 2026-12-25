@@ -74,6 +74,7 @@ export interface CarInteriorAssemblyHost {
     instrumentClusterMat: THREE.MeshStandardMaterial;
     centerDisplayMat: THREE.MeshStandardMaterial;
     auxDisplayMats?: THREE.MeshStandardMaterial[];
+    headlinerMat?: THREE.MeshStandardMaterial | null;
     domeLightFixtureMesh: THREE.Mesh;
     domeSwitchMesh: THREE.Mesh;
     speedometerNeedle: THREE.Mesh;
@@ -193,6 +194,7 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
     host.auxDisplayMats = buildResult.auxDisplayMats ?? [];
     host.domeLightFixtureMesh = buildResult.domeLightFixtureMesh;
     host.domeSwitchMesh = buildResult.domeSwitchMesh;
+    host.headlinerMat = buildResult.headlinerMat;
     host.emitterGlowSprites = buildResult.glowSprites ?? [];
 
     if (!host.vehicleConfig.hasGauges) {
@@ -223,6 +225,7 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
         instrumentClusterMat: host.instrumentClusterMat,
         centerDisplayMat: host.centerDisplayMat,
         auxDisplayMats: host.auxDisplayMats ?? [],
+        headlinerMat: host.headlinerMat ?? null,
         dashboardMaterial: host.dashboardMaterial,
         leatherMaterial: host.leatherMaterial,
         frameMaterial: host.frameMaterial,

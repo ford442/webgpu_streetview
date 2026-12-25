@@ -74,6 +74,7 @@ export class CarInterior implements CarInteriorAssemblyHost {
     public instrumentClusterMat!: THREE.MeshStandardMaterial;
     public centerDisplayMat!: THREE.MeshStandardMaterial;
     public auxDisplayMats: THREE.MeshStandardMaterial[] = [];
+    public headlinerMat: THREE.MeshStandardMaterial | null = null;
     public windshieldGlassMesh!: THREE.Mesh;
     public rearGlassMesh!: THREE.Mesh;
     public leftMirrorPlane?: THREE.Mesh;
@@ -370,7 +371,9 @@ export class CarInterior implements CarInteriorAssemblyHost {
     }
 
     public isDomeSwitchHit(clientX: number, clientY: number): boolean {
-        if (!this.domeSwitchMesh) return false;
+        // The switch rides the roof; a raycast ignores visibility, so an open
+        // convertible would otherwise have a live button in the sky.
+        if (!this.domeSwitchMesh || !this.roofGroup.visible) return false;
         return this.interaction.hitTest(
             clientX, clientY, this.canvas.getBoundingClientRect(),
             this.camera, this.domeSwitchMesh, false

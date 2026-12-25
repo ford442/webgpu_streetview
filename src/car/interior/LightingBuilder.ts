@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type VehicleConfig } from '../VehicleManager';
 import { DASH_SPILL_COLOR } from './cabinLightingRamps';
+import { DOME_LAMP } from './CabinDomeLamp';
 import { type CabinRenderer } from './createCabinRenderer';
 import { createCabinPmrem } from './cabinPmrem';
 
@@ -156,8 +157,8 @@ export function buildInteriorLighting(
   // Decay 1.5, not 2: the diffuser is a 22 cm disc, not a point, and the
   // flatter falloff keeps the headrests from out-shining the dash.
   const domeLightSource = new THREE.SpotLight(0xffe8b0, 0, 3.2, 1.35, 1, 1.5);
-  domeLightSource.position.set(0, 1.58, 0.3);
-  domeLightSource.target.position.set(0, 0, 0.3);
+  domeLightSource.position.set(DOME_LAMP.x, 1.58, DOME_LAMP.z);
+  domeLightSource.target.position.set(DOME_LAMP.x, 0, DOME_LAMP.z);
   interiorGroup.add(domeLightSource);
   interiorGroup.add(domeLightSource.target);
 

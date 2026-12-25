@@ -31,6 +31,8 @@ export interface CarInteriorBuildResult {
      * Driven on the center-display ramp: readable by day, brightest at night.
      */
     auxDisplayMats: THREE.MeshStandardMaterial[];
+    /** Roof material carrying the dome bounce; null without a roof. */
+    headlinerMat: THREE.MeshStandardMaterial | null;
     /** Wiper stalk lever (absent on vehicles without a steering wheel). */
     wiperStalkMesh?: THREE.Mesh;
     wiperStalkPivot?: THREE.Group;
@@ -151,6 +153,7 @@ export class CarInteriorBuilder {
         const dome = shell.buildDomeLight();
         result.domeLightFixtureMesh = dome.domeLightFixtureMesh;
         result.domeSwitchMesh = dome.domeSwitchMesh;
+        result.headlinerMat = dome.headlinerMat;
         glowSprites.push(...dome.glowSprites);
 
         result.glowSprites = glowSprites;

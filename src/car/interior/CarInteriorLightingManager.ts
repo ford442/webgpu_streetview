@@ -8,6 +8,7 @@ import {
     clusterGlowLevel,
     dayIblLevel,
     domeGlowLevel,
+    headlinerBounceLevel,
     iblIntensityFromNight,
     overcastTint,
     sunBaseIntensityFromStrength,
@@ -60,6 +61,7 @@ export class CarInteriorLightingManager {
     private reducedMotion: boolean = false;
     private emitterGlows: CabinGlowSprite[] = [];
     private auxDisplayMats: THREE.MeshStandardMaterial[] = [];
+    private headlinerMat: THREE.MeshStandardMaterial | null = null;
     private lastNightIntensity: number = 0;
     /** Clear-sky sun / sky colours from the last sun state; rain greys them in `applySkyColors`. */
     private readonly sunClearColor = new THREE.Color(0xfff4e6);
@@ -81,6 +83,7 @@ export class CarInteriorLightingManager {
         instrumentClusterMat: THREE.MeshStandardMaterial | null;
         centerDisplayMat: THREE.MeshStandardMaterial | null;
         auxDisplayMats?: THREE.MeshStandardMaterial[];
+        headlinerMat?: THREE.MeshStandardMaterial | null;
         dashboardMaterial?: THREE.MeshStandardMaterial;
         leatherMaterial?: THREE.MeshStandardMaterial;
         frameMaterial?: THREE.MeshStandardMaterial;
@@ -96,6 +99,7 @@ export class CarInteriorLightingManager {
         this.instrumentClusterMat = opts.instrumentClusterMat;
         this.centerDisplayMat = opts.centerDisplayMat;
         if (opts.auxDisplayMats !== undefined) this.auxDisplayMats = opts.auxDisplayMats;
+        if (opts.headlinerMat !== undefined) this.headlinerMat = opts.headlinerMat;
         if (opts.windshieldGlassMesh !== undefined) this.windshieldGlassMesh = opts.windshieldGlassMesh;
         if (opts.rearGlassMesh !== undefined) this.rearGlassMesh = opts.rearGlassMesh;
         if (opts.clinical !== undefined) this.clinical = opts.clinical;
@@ -111,6 +115,10 @@ export class CarInteriorLightingManager {
 
     public setAuxDisplayMats(mats: THREE.MeshStandardMaterial[]): void {
         this.auxDisplayMats = mats;
+    }
+
+    public setHeadlinerMat(mat: THREE.MeshStandardMaterial | null): void {
+        this.headlinerMat = mat;
     }
 
     /** Re-parent cabin-space lights after `interiorGroup.clear()` on vehicle swap. */
@@ -310,6 +318,8 @@ export class CarInteriorLightingManager {
         for (const mat of this.auxDisplayMats) {
             this.lerpEmissive(mat, emit.centerDisplay);
         }
+
+        this.lerpEmissive(this.headlinerMat, headlinerBounceLevel(rampIn));
 
         if (this.domeLightFixtureMesh) {
             this.lerpEmissive(

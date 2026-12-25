@@ -146,7 +146,13 @@ describe('cabin emitter glow sprites', () => {
     });
     const mat = sprite.mesh.material as THREE.MeshBasicMaterial;
     expect(mat.alphaMap).toBeInstanceOf(THREE.CanvasTexture);
-    expect(gradient.addColorStop).toHaveBeenCalled();
+    // Falls all the way to black at the quad edge, and is nearly there before
+    // it: a straight ramp ends in a visible rim once it is added as light.
+    const stops = gradient.addColorStop.mock.calls as unknown as [number, string][];
+    const level = (at: number) => Number(/\d+/.exec(stops.find(([r]) => Math.abs(r - at) < 0.01)![1])![0]);
+    expect(level(0)).toBe(255);
+    expect(level(0.75)).toBeLessThan(64);
+    expect(level(1)).toBe(0);
     // Each sprite owns its own texture: CarInteriorDispose disposes alphaMap
     // per material, so a shared one would die with the first cabin teardown.
     const other = createCabinGlowSprite({
