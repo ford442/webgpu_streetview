@@ -17,11 +17,12 @@
  *
  * ### Blending
  *
- * The cabin target is cleared to transparent black and drawn with three's
- * `NormalBlending`, which leaves **premultiplied** texels. So does a
- * `premultiplied` canvas, which is what the browser used to composite. Keeping
- * premultiplied source-over here means the composited pixel matches what CSS
- * produced, rather than being a new look.
+ * The cabin target is cleared to transparent black and blended by three, which
+ * leaves **premultiplied** texels, so this pass is premultiplied source-over.
+ * three multiplies coverage in *linear* light and sRGB-encodes afterwards, while
+ * the swap chain is already encoded; the shader moves the coverage back outside
+ * the curve (`coverageEncoded` in `cabin-composite.wesl`). Without that, thin
+ * layers such as the windshield tint are several times too bright.
  *
  * ### Ordering
  *

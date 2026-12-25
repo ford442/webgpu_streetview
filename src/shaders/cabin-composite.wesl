@@ -7,10 +7,17 @@
 // `car/runtime/frameCapture.ts`'s 2D latch is not needed.
 //
 // The cabin target is cleared to transparent black and drawn with three's
-// NormalBlending, so its texels are **premultiplied**. The pipeline's blend
-// state is therefore premultiplied source-over (`one`, `one-minus-src-alpha`) —
-// exactly what the browser did when it composited the two canvases — and this
-// shader must not un-premultiply.
+// blending, so its texels are **premultiplied**, and the pipeline's blend state
+// is premultiplied source-over (`one`, `one-minus-src-alpha`).
+//
+// They are premultiplied in *linear* light, though: three blends the scene in a
+// linear target and sRGB-encodes the finished frame, so a texel holds
+// `encode(colour * a)`, while the swap chain (already encoded) needs
+// `encode(colour) * a`. The curve is steep near black, so the difference is
+// large exactly where the cabin is thinnest: an 8% windshield tint came out as a
+// veil that bleached the daytime sky. `coverageEncoded` puts the coverage back
+// outside the curve. `?cabin=webgl` encodes per fragment, before blending, and
+// always looked like this.
 //
 // Cabin and swap chain can differ in size (the cabin renders at whatever device
 // pixel ratio the performance profile allows), so the UV comes from the
@@ -51,7 +58,24 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
     return out;
 }
 
+fn srgbToLinear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+
+fn linearToSrgb(c: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
+// encode(colour * a) -> encode(colour) * a. Opaque and empty texels pass
+// through untouched, which is nearly every pixel of a cabin frame.
+fn coverageEncoded(texel: vec4<f32>) -> vec4<f32> {
+    if (texel.a <= 0.0 || texel.a >= 1.0) {
+        return texel;
+    }
+    return vec4<f32>(linearToSrgb(srgbToLinear(texel.rgb) / texel.a) * texel.a, texel.a);
+}
+
 @fragment
 fn fs_main(in: VertexOutput) -> @location(0) vec4<f32> {
-    return textureSampleLevel(cabinTex, cabinSampler, rect.offset + in.uv * rect.scale, 0.0);
+    return coverageEncoded(textureSampleLevel(cabinTex, cabinSampler, rect.offset + in.uv * rect.scale, 0.0));
 }

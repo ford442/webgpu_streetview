@@ -371,6 +371,26 @@ test.describe('GPU foundation on a real WebGPU device', () => {
     });
   });
 
+  test('the cabin composite blends thin layers by coverage, not brighter', async ({ page }, testInfo) => {
+    await page.goto('/e2e/fixtures/gpu-foundation/cabin-composite.html');
+    await page.waitForFunction(() => (window as unknown as { __out?: { done?: boolean } }).__out?.done === true);
+    const out = await page.evaluate(() => (window as unknown as { __out: {
+      fatal?: string;
+      uncaptured: string[];
+      results: Array<{ name: string; shown: number[]; expected: number[] }>;
+    } }).__out);
+    requireGpuAdapter(testInfo, out.fatal);
+    expect(out.fatal).toBeUndefined();
+    expect(out.uncaptured).toEqual([]);
+    expect(out.results.length).toBe(5);
+    for (const { name, shown, expected } of out.results) {
+      shown.forEach((v, i) => {
+        // The cabin texel is 8-bit; at 8% coverage half a step is under one code value here.
+        expect(Math.abs(v - expected[i]!), `${name}: ${shown} vs ${expected}`).toBeLessThanOrEqual(1.5);
+      });
+    }
+  });
+
   test('a broken cabin-composite.wgsl is isolated: failed with compilation info, road frame still presents', async ({ page }, testInfo) => {
     const out = await run(page, testInfo, '?break=cabin-composite.wgsl');
     const cabin = out.passes?.['cabin-composite'];
