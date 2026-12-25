@@ -23,20 +23,10 @@ test.describe('maps key', () => {
     await expect(page.getByText(/No Google Maps API key is configured/i).first()).toBeVisible();
   });
 
-  /**
-   * KNOWN DEFECT (found by this suite, #384): with an INVALID key Google reports `InvalidKeyMapError`
-   * through `gm_authFailure`, but `loader.ts` has already marked the load a success and ignores every
-   * auth failure for 1.2 s afterwards (`AUTH_FAILURE_IGNORE_WINDOW_MS`, "post-success debounce
-   * window"), so the red "Google Maps API authentication failed" banner never appears and the page
-   * is left on Google's own "Oops! Something went wrong" overlay.
-   *
-   * This pins the CURRENT behaviour — the invalid key reaches Google's error and no banner — instead of
-   * marking the test `test.fail`, which would also accept any unrelated gate violation. The console /
-   * network gate stays fully fatal here. The day the banner appears, the last assertion goes red:
-   * flip it to `toBeVisible()` and delete the defect note.
-   */
-  test('an invalid key is reported by Google but does NOT reach the authentication-failed banner (known defect)', async ({ page, gate }) => {
+  test('an invalid key reaches the authentication-failed banner', async ({ page, gate }) => {
     gate.expect('console', /InvalidKeyMapError/, 'Google reports the invalid key');
+    gate.expect('console', /^\[Maps Loader\] gm_authFailure — API key invalid, referrer-blocked, billing disabled, or API not enabled$/, 'the loader reports the authentication failure');
+    gate.expect('console', /^\[App\] Maps API auth failure — cruise mode disabled$/, 'the app reports the authentication failure');
     gate.expect('console', /Canvas detection timed out/i, 'the scraper then times out with no canvas', { required: false });
     gate.expect('request', /maps\.gstatic\.com\/mapfiles\/transparent\.png/, "Google's own error overlay aborts its placeholder image", { required: false });
     gate.expect('pageerror', /getRootNode/i, 'uncaught rejection that accompanies an invalid key', { required: false });
@@ -44,11 +34,6 @@ test.describe('maps key', () => {
     await openApp(page);
 
     await expect(page.getByText(/didn.t load Google Maps correctly/i)).toBeVisible({ timeout: 30_000 });
-    // Past the loader's 1.2 s debounce window, so a banner that was coming would be here.
-    await page.waitForTimeout(3_000);
-    await expect(
-      page.getByRole('alert').filter({ hasText: /Google Maps API authentication failed/i }),
-      'defect fixed? the banner now shows: assert toBeVisible() and drop this note',
-    ).toHaveCount(0);
+    await expect(page.getByRole('alert').filter({ hasText: /Google Maps API authentication failed/i })).toBeVisible({ timeout: 20_000 });
   });
 });
