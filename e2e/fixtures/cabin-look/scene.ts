@@ -8,7 +8,8 @@
  *
  * Query: w, h, frames, settle (undrawn light-rig steps before frame 1, default 200), night (0-1), alt (sun altitude, rad), az, dome, hl,
  * rain, vehicle, quality (low|medium|high, default medium), yaw (head yaw, deg, + = look right like
- * Street View), pitch (deg, + = look up), pano=1 (give the vanity mirror a daylight canvas, as
+ * Street View), pitch (deg, + = look up), seat (seat slider, metres back; `default` = the vehicle's
+ * `defaultSeatOffset`, which is where the app puts the driver; omitted = 0), pano=1 (give the vanity mirror a daylight canvas, as
  * the scraped one is), rear=1 (bind a synthetic daylight sample to the rearview glass; no request).
  * Diagnostics: `probe` (emitter attribution over `region=x0,y0,x1,y1` as frame
  * fractions, default the cluster well), `sprites=0` (hide the glow halos for a
@@ -21,7 +22,7 @@ import { collectOptionalDeviceFeatures } from '/src/renderer/deviceInit';
 import { initCarMode, toggleCarMode, updateCarMode } from '/src/car/runtime/lifecycle';
 import { getState } from '/src/car/runtime/state';
 import { GPU_PROFILES } from '/src/car/interior/performance';
-import type { VehicleType } from '/src/car/VehicleManager';
+import { getVehicleConfig, type VehicleType } from '/src/car/VehicleManager';
 import type { RearViewSample } from '/src/car/rearViewFeed';
 import * as THREE from 'three';
 
@@ -59,6 +60,7 @@ const rain = Number(q.get('rain') ?? 0);
 const vehicle = (q.get('vehicle') ?? 'sedan') as VehicleType;
 const yaw = Number(q.get('yaw') ?? 0);
 const pitch = Number(q.get('pitch') ?? 0);
+const seat = q.get('seat');
 const pano = q.get('pano') === '1';
 const rear = q.get('rear') === '1';
 const hideSprites = q.get('sprites') === '0';
@@ -155,6 +157,7 @@ async function main() {
     toggleCarMode(true);
     const interior = getState()!.interior;
     interior.lightingManager.setReducedMotion(true);
+    if (seat !== null) interior.setSeatOffset(seat === 'default' ? getVehicleConfig(vehicle).defaultSeatOffset : Number(seat));
     interior.setEnvironmentFromPano(makeEquirect(Math.min(1, night)), 0);
     interior.setSunPosition(az, alt);
     interior.setWeatherIntensity(rain);
