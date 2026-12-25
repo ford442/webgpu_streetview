@@ -17,6 +17,14 @@ export interface MaterialSet {
 /** Darkest texel of the dash grain (0–255); the grain is a ~±10% albedo modulation. */
 const DASH_GRAIN_MIN = 208;
 
+/**
+ * Mean painted leather tones, sRGB 0–255 (the leather map carries the colour;
+ * the material colour stays white). Linear red ~0.085 for the brown and ~0.035
+ * for the Cortianics charcoal: dark leather the sun can still model.
+ */
+const LEATHER_BROWN = [82, 58, 44] as const;
+const LEATHER_CHARCOAL = [53, 54, 57] as const;
+
 /** Generate a procedural canvas texture */
 function canvasTexture(
   size: number,
@@ -237,8 +245,11 @@ export function createMaterials(
   gpuProfile: GPUPerformanceProfile
 ): MaterialSet {
   const detailMaps = gpuProfile.name !== 'low';
+  const clinical = config.theme === 'clinical';
+  const cortianics = config.type === 'cortianics';
 
   // Leather texture (multi-scale grain)
+  const leatherTone = cortianics ? LEATHER_CHARCOAL : LEATHER_BROWN;
   const leatherTex = canvasTexture(256, (ctx) => {
     const img = ctx.createImageData(256, 256);
     const data = img.data;
@@ -251,18 +262,16 @@ export function createMaterials(
         Math.cos(px * 0.1 - py * 0.15) *
         10;
       const micro = Math.sin(px * 0.9) * Math.cos(py * 0.7) * 3;
-      // ~0.08 linear at the mean: dark leather the sun can still model.
-      // The old ~58 base sat near 0.04 and read as an unlit box by day.
-      const v = 82 + fine + coarse + micro;
-      data[i] = Math.max(42, Math.min(145, v));
-      data[i + 1] = Math.max(26, Math.min(108, v * 0.71));
-      data[i + 2] = Math.max(14, Math.min(78, v * 0.54));
+      const grain = 1 + (fine + coarse + micro) / 82;
+      data[i] = leatherTone[0] * grain;
+      data[i + 1] = leatherTone[1] * grain;
+      data[i + 2] = leatherTone[2] * grain;
       data[i + 3] = 255;
     }
     // Stitch thread color where the height field raises the seam dashes
     const dash = 16;
     ctx.putImageData(img, 0, 0);
-    ctx.fillStyle = config.type === 'cortianics'
+    ctx.fillStyle = cortianics
       ? 'rgba(201,162,39,0.95)'
       : 'rgba(196,168,120,0.9)';
     for (const row of [Math.floor(256 * 0.06), Math.floor(256 * 0.94)]) {
@@ -271,6 +280,10 @@ export function createMaterials(
       }
     }
   });
+  // Painted as an sRGB colour. Untagged, three samples it as linear data and the
+  // leather comes out ~4x too bright (0.32, not 0.085): pale plaid seats by day,
+  // a cream slab under the dome lamp at night.
+  leatherTex.colorSpace = THREE.SRGBColorSpace;
   leatherTex.repeat.set(3, 3);
   leatherTex.anisotropy = gpuProfile.name === 'high' ? 8 : 4;
 
@@ -282,7 +295,8 @@ export function createMaterials(
   // Dashboard soft-touch grain. `map` multiplies the material colour, so this
   // has to sit near white and only modulate it: the old 0–8/255 noise scaled
   // the albedo by ~0.016, leaving the dash with no diffuse term at all (it only
-  // ever showed Fresnel reflections, and was pure black at night).
+  // ever showed Fresnel reflections, and was pure black at night). A factor, not
+  // a colour, so it stays untagged (linear), unlike the leather map.
   const dashTex = canvasTexture(128, (ctx) => {
     const img = ctx.createImageData(128, 128);
     const d = img.data;
@@ -313,11 +327,9 @@ export function createMaterials(
     // so night IBL (0.18) does not read as a fluorescent room.
     clinical: 0xb4bcc0,
   };
-  const dashColor = config.type === 'cortianics'
+  const dashColor = cortianics
     ? 0x24262a
     : dashboardColors[config.theme] ?? dashboardColors.dark!;
-  const clinical = config.theme === 'clinical';
-  const cortianics = config.type === 'cortianics';
 
   // Soft-touch dash: near-dielectric with a faint sheen so grazing light
   // picks up the matte-plastic look; clinical theme reads as hard gloss.
@@ -342,7 +354,7 @@ export function createMaterials(
   });
 
   const leather = new THREE.MeshPhysicalMaterial({
-    color: cortianics ? 0x1a1c1e : 0xffffff,
+    color: 0xffffff,
     map: leatherTex,
     normalMap: leatherNormalTex,
     normalScale: new THREE.Vector2(0.75, 0.75),

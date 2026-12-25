@@ -1,8 +1,11 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type * as THREE from 'three';
+import * as THREE from 'three';
 import { VEHICLES, type VehicleType } from '../VehicleManager';
 import { GPU_PROFILES } from './performance';
+import { CarInteriorSeatBuilder } from './CarInteriorSeatBuilder';
+import type { CarInteriorMaterials } from './CarInteriorMaterials';
+import { GeometryFactory } from './GeometryFactory';
 import { createMaterials } from './MaterialFactory';
 
 /**
@@ -16,7 +19,7 @@ import { createMaterials } from './MaterialFactory';
  * jsdom has no 2D canvas, so the stub records what each factory canvas was
  * painted with and the tests read it back off `texture.image`.
  */
-describe('dashboard albedo', () => {
+describe('cabin albedo', () => {
   const painted = new WeakMap<object, { data: Uint8ClampedArray }>();
 
   beforeEach(() => {
@@ -32,6 +35,25 @@ describe('dashboard albedo', () => {
     } as never);
   });
   afterEach(() => vi.restoreAllMocks());
+
+  /**
+   * Mean linear albedo the renderer gets from a painted texture: decoded the
+   * way three decodes it (per texel, sRGB only when the texture says so) and
+   * multiplied by the material colour.
+   */
+  const effectiveAlbedo = (mat: THREE.MeshStandardMaterial): THREE.Color => {
+    const img = painted.get(mat.map!.image as object);
+    expect(img, 'texture was painted through the stubbed 2D context').toBeDefined();
+    const srgb = mat.map!.colorSpace === THREE.SRGBColorSpace;
+    const texel = new THREE.Color();
+    const sum = new THREE.Color(0, 0, 0);
+    const { data } = img!;
+    for (let i = 0; i < data.length; i += 4) {
+      texel.setRGB(data[i]! / 255, data[i + 1]! / 255, data[i + 2]! / 255);
+      sum.add(srgb ? texel.convertSRGBToLinear() : texel);
+    }
+    return sum.multiplyScalar(4 / data.length).multiply(mat.color);
+  };
 
   /** Mean red channel of a painted factory texture, 0–1. */
   const meanRed = (tex: THREE.Texture): number => {
@@ -59,5 +81,60 @@ describe('dashboard albedo', () => {
     // while still being ~50x what the old crushed grain left.
     expect(dashboard.color.g * grain).toBeGreaterThan(0.015);
     expect(frame.color.g).toBeGreaterThan(0.012);
+  });
+
+  // The leather canvas is painted in sRGB. Untagged, three samples it as linear
+  // data and the seats, visor and armrests come out ~4x too bright: pale plaid
+  // by day and a cream slab under the dome lamp instead of dark leather.
+  it.each(vehicles)('%s: leather is dark, but not crushed to black', (type) => {
+    const { leather } = createMaterials(VEHICLES[type], GPU_PROFILES.medium);
+    const albedo = effectiveAlbedo(leather);
+    expect(albedo.r).toBeGreaterThan(0.025);
+    expect(albedo.r).toBeLessThan(0.1);
+    expect(albedo.g).toBeGreaterThan(0.025);
+    expect(albedo.g).toBeLessThan(0.1);
+  });
+
+  it('keeps the sedan leather warm and the Cortianics leather neutral charcoal', () => {
+    const sedan = effectiveAlbedo(createMaterials(VEHICLES.sedan, GPU_PROFILES.medium).leather);
+    expect(sedan.r / sedan.b).toBeGreaterThan(2);
+    const gt = effectiveAlbedo(createMaterials(VEHICLES.cortianics, GPU_PROFILES.medium).leather);
+    expect(gt.r / gt.b).toBeGreaterThan(0.75);
+    expect(gt.r / gt.b).toBeLessThan(1.05);
+  });
+
+  // The quilted panels and bolsters are untextured, so they are the flattest,
+  // most saturated thing on the seat if they drift from the leather around them.
+  it.each(vehicles)('%s: seat panels and bolsters stay in the leather family', (type) => {
+    const materials = createMaterials(VEHICLES[type], GPU_PROFILES.medium);
+    const group = new THREE.Group();
+    new CarInteriorSeatBuilder(
+      group,
+      materials as unknown as CarInteriorMaterials,
+      VEHICLES[type],
+      'medium',
+      new GeometryFactory(),
+    ).build();
+    const peak = (c: THREE.Color) => Math.max(c.r, c.g, c.b);
+    const leather = effectiveAlbedo(materials.leather);
+    const parts = group.children.filter(
+      (o): o is THREE.Mesh => o.name === 'seatPanel' || o.name === 'seatBolster',
+    );
+    expect(parts).toHaveLength(8);
+    for (const part of parts) {
+      const mat = part.material as THREE.MeshStandardMaterial;
+      expect(peak(mat.color)).toBeLessThan(peak(leather) * 2);
+      expect(peak(mat.color)).toBeGreaterThan(peak(leather) * 0.5);
+      expect(mat.metalness).toBe(0);
+      // Neutral seats get neutral panels; warm seats stay warm.
+      expect(mat.color.r / mat.color.b > 1.5).toBe(leather.r / leather.b > 1.5);
+    }
+  });
+
+  it('decodes only the colour map: normal maps stay raw data', () => {
+    const { leather, dashboard } = createMaterials(VEHICLES.sedan, GPU_PROFILES.medium);
+    expect(leather.map!.colorSpace).toBe(THREE.SRGBColorSpace);
+    expect(leather.normalMap!.colorSpace).toBe(THREE.NoColorSpace);
+    expect(dashboard.normalMap!.colorSpace).toBe(THREE.NoColorSpace);
   });
 });

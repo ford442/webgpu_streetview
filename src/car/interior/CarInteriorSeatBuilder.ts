@@ -81,10 +81,14 @@ export class CarInteriorSeatBuilder {
     }
 
     private buildSeatDetails(): void {
-        const stitchMaterial = new THREE.MeshStandardMaterial({
-            color: this.vehicleConfig.type === 'cortianics' ? 0xc9a227 : 0x9B5523,
+        // Quilted centre panels: leather, one shade up from the seat around them.
+        // A saturated saddle (or the Cortianics gold, which belongs on the
+        // stitching) turns the whole panel into a flat slab under the dome lamp.
+        const cortianics = this.vehicleConfig.type === 'cortianics';
+        const panelMaterial = new THREE.MeshStandardMaterial({
+            color: cortianics ? 0x3a3b3f : 0x6a4228,
             roughness: 0.58,
-            metalness: this.vehicleConfig.type === 'cortianics' ? 0.35 : 0.0,
+            metalness: 0,
             envMapIntensity: 0.3,
         });
 
@@ -101,7 +105,8 @@ export class CarInteriorSeatBuilder {
         }
         driverCenterGeo.computeVertexNormals();
 
-        const driverCenter = new THREE.Mesh(driverCenterGeo, stitchMaterial);
+        const driverCenter = new THREE.Mesh(driverCenterGeo, panelMaterial);
+        driverCenter.name = 'seatPanel';
         driverCenter.position.set(-0.35, 0.9, 0.565);
         driverCenter.rotation.set(-0.15, 0, 0);
         this.interiorGroup.add(driverCenter);
@@ -119,7 +124,8 @@ export class CarInteriorSeatBuilder {
         }
         driverBottomCenterGeo.computeVertexNormals();
 
-        const driverBottomCenter = new THREE.Mesh(driverBottomCenterGeo, stitchMaterial);
+        const driverBottomCenter = new THREE.Mesh(driverBottomCenterGeo, panelMaterial);
+        driverBottomCenter.name = 'seatPanel';
         driverBottomCenter.position.set(-0.35, 0.56, 0.23);
         driverBottomCenter.rotation.x = -Math.PI / 2;
         this.interiorGroup.add(driverBottomCenter);
@@ -137,7 +143,8 @@ export class CarInteriorSeatBuilder {
         }
         passCenterGeo.computeVertexNormals();
 
-        const passCenter = new THREE.Mesh(passCenterGeo, stitchMaterial);
+        const passCenter = new THREE.Mesh(passCenterGeo, panelMaterial);
+        passCenter.name = 'seatPanel';
         passCenter.position.set(0.45, 0.9, 0.565);
         passCenter.rotation.set(-0.15, 0, 0);
         this.interiorGroup.add(passCenter);
@@ -155,13 +162,14 @@ export class CarInteriorSeatBuilder {
         }
         passBottomCenterGeo.computeVertexNormals();
 
-        const passBottomCenter = new THREE.Mesh(passBottomCenterGeo, stitchMaterial);
+        const passBottomCenter = new THREE.Mesh(passBottomCenterGeo, panelMaterial);
+        passBottomCenter.name = 'seatPanel';
         passBottomCenter.position.set(0.45, 0.56, 0.23);
         passBottomCenter.rotation.x = -Math.PI / 2;
         this.interiorGroup.add(passBottomCenter);
 
         const bolsterMaterial = new THREE.MeshStandardMaterial({
-            color: 0x7B4010,
+            color: cortianics ? 0x2c2d30 : 0x4a2f1f,
             roughness: 0.70,
             metalness: 0.0,
             envMapIntensity: 0.25,
@@ -169,22 +177,26 @@ export class CarInteriorSeatBuilder {
 
         const leftBolsterGeo = new THREE.BoxGeometry(0.08, 0.5, 0.08);
         const leftBolster = new THREE.Mesh(leftBolsterGeo, bolsterMaterial);
+        leftBolster.name = 'seatBolster';
         leftBolster.position.set(-0.58, 0.9, 0.52);
         leftBolster.rotation.set(-0.15, 0.1, 0);
         this.interiorGroup.add(leftBolster);
 
         const rightBolsterGeo = new THREE.BoxGeometry(0.08, 0.5, 0.08);
         const rightBolster = new THREE.Mesh(rightBolsterGeo, bolsterMaterial);
+        rightBolster.name = 'seatBolster';
         rightBolster.position.set(-0.12, 0.9, 0.52);
         rightBolster.rotation.set(-0.15, -0.1, 0);
         this.interiorGroup.add(rightBolster);
 
         const leftBolsterP = new THREE.Mesh(leftBolsterGeo, bolsterMaterial);
+        leftBolsterP.name = 'seatBolster';
         leftBolsterP.position.set(0.22, 0.9, 0.52);
         leftBolsterP.rotation.set(-0.15, 0.1, 0);
         this.interiorGroup.add(leftBolsterP);
 
         const rightBolsterP = new THREE.Mesh(rightBolsterGeo, bolsterMaterial);
+        rightBolsterP.name = 'seatBolster';
         rightBolsterP.position.set(0.68, 0.9, 0.52);
         rightBolsterP.rotation.set(-0.15, -0.1, 0);
         this.interiorGroup.add(rightBolsterP);
