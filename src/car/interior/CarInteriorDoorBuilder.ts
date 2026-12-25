@@ -3,6 +3,7 @@ import { type GeometryFactory } from './GeometryFactory';
 import { type LODManager } from './LODManager';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
 import { leatherBox } from './leatherTrim';
+import { shadeFromSky } from './skyOcclusion';
 
 /**
  * Door cards, armrests, and the center console.
@@ -19,6 +20,7 @@ export class CarInteriorDoorBuilder {
         private quality: 'high' | 'medium' | 'low',
         private geometryFactory: GeometryFactory,
         private lodManager: LODManager,
+        private hasRoof: boolean = true,
     ) {}
 
     public build(): void {
@@ -43,7 +45,11 @@ export class CarInteriorDoorBuilder {
         this.interiorGroup.add(rightArm);
 
         const consoleGeo = new THREE.BoxGeometry(0.3, 0.35, 0.8);
-        const consoleMesh = new THREE.Mesh(consoleGeo, this.materials.dashboard);
+        // Dash plastic, but down between the seats: its own copy, so shading it
+        // from the sky does not darken the dash top under the windshield.
+        const consoleMat = shadeFromSky(this.materials.dashboard.clone(), 'console', this.hasRoof);
+        const consoleMesh = new THREE.Mesh(consoleGeo, consoleMat);
+        consoleMesh.name = 'centreConsole';
         consoleMesh.position.set(0.0, 0.55, 0.3);
         this.interiorGroup.add(consoleMesh);
 

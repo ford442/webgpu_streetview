@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { type VehicleConfig } from '../VehicleManager';
 import { type CarInteriorMaterials } from './CarInteriorMaterials';
 import { leatherBox } from './leatherTrim';
+import { shadeFromSky } from './skyOcclusion';
 
 export class CarInteriorSeatBuilder {
     constructor(
@@ -87,8 +88,8 @@ export class CarInteriorSeatBuilder {
             color: cortianics ? 0x3a3b3f : 0x6a4228,
             roughness: 0.58,
             metalness: 0,
-            envMapIntensity: 0.3,
         });
+        shadeFromSky(panelMaterial, 'seat', this.vehicleConfig.hasRoof);
 
         const driverCenterGeo = new THREE.PlaneGeometry(0.22, 0.45, 5, 9);
         const pos = driverCenterGeo.attributes.position;
@@ -170,8 +171,8 @@ export class CarInteriorSeatBuilder {
             color: cortianics ? 0x2c2d30 : 0x4a2f1f,
             roughness: 0.70,
             metalness: 0.0,
-            envMapIntensity: 0.25,
         });
+        shadeFromSky(bolsterMaterial, 'seat', this.vehicleConfig.hasRoof);
 
         const leftBolsterGeo = new THREE.BoxGeometry(0.08, 0.5, 0.08);
         const leftBolster = new THREE.Mesh(leftBolsterGeo, bolsterMaterial);

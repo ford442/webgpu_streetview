@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { type VehicleConfig } from '../VehicleManager';
 import { type GPUPerformanceProfile } from './performance';
+import { shadeFromSky } from './skyOcclusion';
 import { ACCENT_TRIM_ALBEDO_SCALE, cabinGlowScale } from './cabinLightingRamps';
 
 export interface MaterialSet {
@@ -366,9 +367,9 @@ export function createMaterials(
     // Sheen was near-black, so grazing light never showed. Warm tan on the
     // sedan, cool grey in the lab, muted on the GT.
     sheenColor: new THREE.Color(cortianics ? 0x9a9078 : clinical ? 0xd5dee6 : 0xc4a07a),
-    envMapIntensity: cortianics ? 0.66 : clinical ? 0.62 : 0.72,
     side: THREE.DoubleSide,
   });
+  shadeFromSky(leather, 'seat', config.hasRoof);
 
   // Brushed metal: streaked roughness map breaks up reflections along the grain.
   const metal = new THREE.MeshPhysicalMaterial({

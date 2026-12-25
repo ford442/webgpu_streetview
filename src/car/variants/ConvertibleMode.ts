@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { WindParticleSystem } from './convertible/WindParticleSystem';
 import type { VehicleType } from '../VehicleManager';
 import { CONVERTIBLE_POD } from '../interior/centerStackLayout';
+import { shadeFromSky } from '../interior/skyOcclusion';
 
 /**
  * ConvertibleState - Interface for managing convertible vehicle state
@@ -141,7 +142,9 @@ export class SportDashboard {
     // Carbon cap on the centre console (its top is y 0.725, z -0.1…0.7). It was
     // a full-height block that ran forward to z -0.35, 12 cm beside the
     // lap-level dash light: at night its side face burned as a pale wedge.
-    const consoleCap = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.02, 0.78), carbonMat);
+    // Own copy of the carbon: the cap is down between the seats, the pod is not.
+    const capMat = shadeFromSky(carbonMat.clone(), 'console', false);
+    const consoleCap = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.02, 0.78), capMat);
     consoleCap.name = 'sportConsoleCap';
     consoleCap.position.set(0, 0.733, 0.3);
     this.sportElements.add(consoleCap);

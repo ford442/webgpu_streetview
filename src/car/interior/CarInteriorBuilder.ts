@@ -104,6 +104,7 @@ export class CarInteriorBuilder {
             this.quality,
             this.geometryFactory,
             this.lodManager,
+            this.vehicleConfig.hasRoof,
         ).build();
 
         new CarInteriorSeatBuilder(

@@ -44,9 +44,11 @@ export function createScienceLabLighting(scene: THREE.Object3D): ScienceLabLight
     uvLight.position.set(0.5, 1.6, 0.3);
     scene.add(uvLight);
 
-    // A tint from the rack screens. At 0.3 it painted the front seats solid green at night.
+    // A tint from the rack screens. At 0.3 it painted the front seats solid green at night,
+    // and at local z -0.5 it sat inside the passenger seat back and flared on its side.
+    // Between the seat and the rack face (local z 0.05) it lights the instruments.
     const instrumentGlow = new THREE.PointLight(0x00ff88, 0.08, LAB_INSTRUMENT_GLOW_RANGE);
-    instrumentGlow.position.set(0.3, 1.0, -0.5);
+    instrumentGlow.position.set(0.5, 1.0, -0.17);
     scene.add(instrumentGlow);
 
     return { ambient, overhead: overheadLight1, uvLight, taskLights };

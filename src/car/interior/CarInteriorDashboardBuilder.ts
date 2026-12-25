@@ -3,7 +3,7 @@ import { type VehicleConfig, vehicleGlowColor } from '../VehicleManager';
 import { resolveGaugeLayout } from '../vehicleLayout';
 import { type GeometryFactory } from './GeometryFactory';
 import { type LODManager } from './LODManager';
-import { BUTTON_BACKLIGHT, CLUSTER_WELL_EMISSIVE, DISPLAY_HOUSING_EMISSIVE } from './cabinLightingRamps';
+import { BUTTON_BACKLIGHT, CLUSTER_RING_GLOW, CLUSTER_WELL_EMISSIVE, DISPLAY_HOUSING_EMISSIVE } from './cabinLightingRamps';
 import { createAccentMaterial, registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
 import {
@@ -158,7 +158,7 @@ export class CarInteriorDashboardBuilder {
             lowerTrim.position.set(0, 0.625, -0.99);
             this.interiorGroup.add(lowerTrim);
 
-            const ringMat = createAccentMaterial(this.vehicleConfig, 0.45);
+            const ringMat = createAccentMaterial(this.vehicleConfig, CLUSTER_RING_GLOW);
             const ringGeo = new THREE.TorusGeometry(
                 gaugeLayout.dialRadius + 0.008,
                 0.006,

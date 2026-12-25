@@ -109,6 +109,13 @@ export const CORTIANICS_HUD_EMISSIVE = 0x2c3f45;
  */
 export const BUTTON_BACKLIGHT = 0.06;
 
+/**
+ * Registry bases of the two accent outlines on the dash. The gauge rings lead:
+ * at 0.55 the infotainment frame was the brightest line in the night cabin.
+ */
+export const CLUSTER_RING_GLOW = 0.45;
+export const DISPLAY_FRAME_GLOW = 0.26;
+
 /** Science-lab monitor face: blank standby screens, dark enough to sit under the cluster rings. */
 export const LAB_MONITOR_EMISSIVE = 0x05262b;
 
@@ -223,6 +230,28 @@ export function dayIblLevel(sunStrength: number): number {
 export function iblIntensityFromNight(effectiveNight: number, dayLevel = 1): number {
   const n = Math.max(0, Math.min(1, effectiveNight));
   return dayLevel + (NIGHT_IBL_LEVEL - dayLevel) * n;
+}
+
+/**
+ * How far into the body a surface sits: `footwell` (floor, mats, firewall,
+ * sills), `console` (between the seats), `seat` (leather, at window height).
+ */
+export type CabinDepth = 'footwell' | 'console' | 'seat';
+
+const SKY_VISIBILITY: Record<CabinDepth, { roofed: number; open: number }> = {
+  footwell: { roofed: 0.12, open: 0.3 },
+  console: { roofed: 0.2, open: 0.4 },
+  seat: { roofed: 0.55, open: 0.8 },
+};
+
+/**
+ * Share of the pano / sky fill that reaches a surface past the car body (1 =
+ * open sky). An open car lets more in, but its floor is still a well. Applied
+ * per material by `shadeFromSky`; direct light and emitters are not scaled.
+ */
+export function skyVisibility(depth: CabinDepth, hasRoof: boolean): number {
+  const { roofed, open } = SKY_VISIBILITY[depth];
+  return hasRoof ? roofed : open;
 }
 
 export interface MirrorGlassLook {

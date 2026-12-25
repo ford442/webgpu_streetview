@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
+  CLUSTER_RING_GLOW,
   CLUSTER_WELL_EMISSIVE,
   CONTENT_MAP_EMISSIVE,
   DASH_SPILL_COLOR,
+  DISPLAY_FRAME_GLOW,
   DISPLAY_HOUSING_EMISSIVE,
   HORIZON_IBL_LEVEL,
   LAB_MONITOR_EMISSIVE,
@@ -546,5 +548,12 @@ describe('sun shafts', () => {
   it('fade out in rain', () => {
     expect(sunShaftOpacity(0.08, 1)).toBeLessThan(sunShaftOpacity(0.08, 0) * 0.2);
     expect(sunShaftOpacity(0.08, 5)).toBe(sunShaftOpacity(0.08, 1));
+  });
+
+  it('keeps the gauge rings the brighter of the two accent outlines at any night factor', () => {
+    for (const night of [0, 0.5, 1]) {
+      const scale = cabinGlowScale(night, true, 0);
+      expect(CLUSTER_RING_GLOW * scale).toBeGreaterThan(DISPLAY_FRAME_GLOW * scale * 1.5);
+    }
   });
 });

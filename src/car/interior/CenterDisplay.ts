@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { type PanoLocationInfo, headingToCompass } from '../../services/maps/panoLocation';
 import { createAccentMaterial } from './MaterialFactory';
-import { centerDisplayGlowFromNight } from './cabinLightingRamps';
+import { DISPLAY_FRAME_GLOW, centerDisplayGlowFromNight } from './cabinLightingRamps';
 import { CENTER_DISPLAY } from './centerStackLayout';
 import { type VehicleConfig } from '../VehicleManager';
 import {
@@ -113,7 +113,7 @@ export class CenterDisplay {
         frameShape.holes.push(new THREE.Path(CenterDisplay.roundedRect(0.276, 0.176, 0.008).getPoints(10)));
         const frame = new THREE.Mesh(
             new THREE.ShapeGeometry(frameShape),
-            createAccentMaterial(vehicleConfig, 0.55)
+            createAccentMaterial(vehicleConfig, DISPLAY_FRAME_GLOW)
         );
         frame.position.z = 0.002;
         this.group.add(frame);
