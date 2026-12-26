@@ -13,11 +13,9 @@ export interface GaugeLayoutConfig {
   temp: Vec3;
   dialRadius: number;
   needleLength: number;
-  coverRadius: number;
   hubRadius: number;
   needleZ: number;
   hubZ: number;
-  coverZ: number;
 }
 
 export interface SteeringWheelConfig {
@@ -47,11 +45,9 @@ export interface GaugeLayoutOverrides {
   temp?: Partial<Vec3>;
   dialRadius?: number;
   needleLength?: number;
-  coverRadius?: number;
   hubRadius?: number;
   needleZ?: number;
   hubZ?: number;
-  coverZ?: number;
 }
 
 export interface SteeringWheelOverrides {
@@ -72,11 +68,9 @@ export const DEFAULT_GAUGE_LAYOUT: GaugeLayoutConfig = {
   temp: { x: -0.24, y: 0.58, z: -0.84 },
   dialRadius: 0.085,
   needleLength: 0.066,
-  coverRadius: 0.09,
   hubRadius: 0.007,
   needleZ: 0.006,
   hubZ: 0.009,
-  coverZ: 0.017,
 };
 
 export const DEFAULT_STEERING_WHEEL: SteeringWheelConfig = {

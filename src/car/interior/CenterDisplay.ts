@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { type PanoLocationInfo, headingToCompass } from '../../services/maps/panoLocation';
 import { createAccentMaterial } from './MaterialFactory';
-import { DISPLAY_FRAME_GLOW, centerDisplayGlowFromNight } from './cabinLightingRamps';
+import { DISPLAY_FRAME_GLOW, SCREEN_ROUGHNESS, centerDisplayGlowFromNight } from './cabinLightingRamps';
 import { CENTER_DISPLAY } from './centerStackLayout';
 import { type VehicleConfig } from '../VehicleManager';
 import {
@@ -19,16 +19,15 @@ const PAGES: DisplayPage[] = ['nav', 'media', 'trip'];
  * CenterDisplay — the infotainment screen on the centre stack.
  *
  * A gently curved screen mesh with a live CanvasTexture cycling through three
- * pages (navigation, media, trip computer), covered by a physical-glass
- * overlay whose clearcoat picks up the panorama IBL environment, so the
- * street reflects off the glossy surface with a natural Fresnel falloff.
+ * pages (navigation, media, trip computer), under an anti-glare coating
+ * (`SCREEN_ROUGHNESS`) rather than a glass overlay, which mirrored the hidden
+ * instrument spill as a white dot and showed nothing of the panorama.
  * An accent-colored frame provides the inner glow around the panel.
  *
  * Redraws are throttled to ~8 Hz and skipped entirely when the rendered
  * content hash hasn't changed (static page, no animation running).
  *
- * At Low the same screen runs lean: no glass overlay, a 2 Hz redraw cap and a
- * still equalizer. It replaces a blank slab, so it stays, but it costs one lit
+ * At Low the same screen runs lean: a 2 Hz redraw cap and a still equalizer. It replaces a blank slab, so it stays, but it costs one lit
  * plane, the accent frame and an occasional upload.
  */
 export class CenterDisplay {
@@ -84,18 +83,15 @@ export class CenterDisplay {
             emissive: new THREE.Color(0xffffff),
             emissiveIntensity: 0.55,
             emissiveMap: this.texture,
-            roughness: 0.35,
+            roughness: SCREEN_ROUGHNESS,
             metalness: 0.0,
         });
 
-        // Screen: subtle horizontal convex curve (centre ~5 mm proud) so
-        // reflections sweep across it as the head moves.
+        // Screen: subtle horizontal convex curve, centre ~5 mm proud.
         const screenGeo = CenterDisplay.curvedPlane(0.27, 0.17, 0.005);
         this.screenMesh = new THREE.Mesh(screenGeo, this.screenMat);
         this.screenMesh.name = 'centerDisplayScreen';
         this.group.add(this.screenMesh);
-
-        if (!this.lean) this.addGlassCover();
 
         // Accent frame hugging the screen: the "inner glow" between the
         // screen edge and the dashboard bezel.
@@ -110,27 +106,6 @@ export class CenterDisplay {
 
         this.group.position.set(CENTER_DISPLAY.x, CENTER_DISPLAY.y, -0.726);
         this.render(true);
-    }
-
-    private addGlassCover(): void {
-        // Glass cover: clearcoat + envMap → panorama reflections with
-        // Fresnel edge falloff on top of the emissive content. Black, because
-        // clear glass only reflects: a pale diffuse colour here caught every
-        // cabin light and laid a grey veil over the screen, day and night.
-        const glassMat = new THREE.MeshPhysicalMaterial({
-            color: 0x000000,
-            metalness: 0,
-            roughness: 0.05,
-            transparent: true,
-            opacity: 0.09,
-            depthWrite: false,
-            envMapIntensity: 1.6,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.05,
-        });
-        const glass = new THREE.Mesh(CenterDisplay.curvedPlane(0.272, 0.172, 0.005), glassMat);
-        glass.position.z = 0.003;
-        this.group.add(glass);
     }
 
     /** Plane with a gentle horizontal bulge toward +Z. */

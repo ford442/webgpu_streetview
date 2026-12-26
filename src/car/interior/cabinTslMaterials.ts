@@ -32,6 +32,7 @@ const {
     Discard,
     Fn,
     If,
+    abs,
     atan,
     clamp,
     distance,
@@ -285,6 +286,7 @@ function createDashboardGlowTslMaterial(
     const pulseAmount = uniform(uniforms.pulseAmount.value);
     const glowCenter = uniform(uniforms.glowCenter.value.clone());
     const glowRadius = uniform(uniforms.glowRadius.value);
+    const ringRadius = uniform(uniforms.ringRadius.value);
     const falloff = uniform(uniforms.falloff.value);
 
     const live: DashboardGlowUniforms = {
@@ -295,6 +297,7 @@ function createDashboardGlowTslMaterial(
         pulseAmount: pulseAmount,
         glowCenter: glowCenter,
         glowRadius: glowRadius,
+        ringRadius: ringRadius,
         falloff: falloff,
     };
 
@@ -302,31 +305,23 @@ function createDashboardGlowTslMaterial(
     material.depthWrite = false;
     material.depthTest = true;
     material.blending = THREE.AdditiveBlending;
-    // Output is premultiplied (colour × glow, alpha = glow) — see the GLSL twin.
+    // Unlike the GLSL twin, which writes colour × glow itself, a node material
+    // multiplies by its opacity when this flag is set. The colour therefore stays
+    // plain here: with the glow in it too the halo landed as glow² and the faint
+    // ramp levels vanished at High.
     material.premultipliedAlpha = true;
     material.side = THREE.DoubleSide;
-    material.colorNode = Fn(() => {
-        const vUv = uv();
-        const dist = length(positionWorld.sub(glowCenter));
-        const glow = float(1.0).sub(smoothstep(float(0.0), glowRadius, dist)).toVar();
-        glow.assign(pow(glow, falloff));
-        const pulse = float(1.0).add(pulseAmount.mul(sin(timeU.mul(pulseSpeed))));
-        glow.assign(glow.mul(pulse).mul(intensity));
-        const uvDist = length(vUv.sub(vec2(0.5)));
-        const vignette = float(1.0).sub(smoothstep(float(0.0), float(0.7), uvDist));
-        glow.assign(glow.mul(vignette));
-        return glowColor.mul(glow);
-    })();
+    material.colorNode = glowColor;
     material.opacityNode = Fn(() => {
-        const vUv = uv();
-        const dist = length(positionWorld.sub(glowCenter));
+        const dist = abs(length(positionWorld.sub(glowCenter)).sub(ringRadius));
         const glow = float(1.0).sub(smoothstep(float(0.0), glowRadius, dist)).toVar();
         glow.assign(pow(glow, falloff));
         const pulse = float(1.0).add(pulseAmount.mul(sin(timeU.mul(pulseSpeed))));
         glow.assign(glow.mul(pulse).mul(intensity));
-        const uvDist = length(vUv.sub(vec2(0.5)));
+        const uvDist = length(uv().sub(vec2(0.5)));
         const vignette = float(1.0).sub(smoothstep(float(0.0), float(0.7), uvDist));
-        return glow.mul(vignette);
+        // A ring's falloff ends inside its quad; only the centre pool needs the edge fade.
+        return glow.mul(mix(vignette, float(1.0), step(float(0.0001), ringRadius)));
     })();
 
     return withUniforms(material, live);

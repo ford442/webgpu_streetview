@@ -3,7 +3,15 @@ import { type VehicleConfig, vehicleGlowColor } from '../VehicleManager';
 import { resolveGaugeLayout } from '../vehicleLayout';
 import { type GeometryFactory } from './GeometryFactory';
 import { type LODManager } from './LODManager';
-import { BUTTON_BACKLIGHT, CLUSTER_RING_GLOW, CLUSTER_WELL_EMISSIVE, DISPLAY_HOUSING_EMISSIVE } from './cabinLightingRamps';
+import {
+    CLUSTER_RING_GLOW,
+    CLUSTER_WELL_EMISSIVE,
+    CONTENT_MAP_EMISSIVE,
+    DISPLAY_HOUSING_EMISSIVE,
+    LEGEND_EMISSIVE,
+    LEGEND_GLOW,
+    RED_BUTTON_GLOW,
+} from './cabinLightingRamps';
 import { createAccentMaterial, registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
 import {
@@ -18,7 +26,8 @@ import {
     START_BUTTON,
     VENT_BORDER,
 } from './centerStackLayout';
-import { createCabinGlowSprite, type CabinGlowSprite } from './CabinEmitterGlow';
+import { createCabinGlowSprite, ringGlowSize, type CabinGlowSprite } from './CabinEmitterGlow';
+import { paintButtonLegends, setButtonLegendUv } from './buttonLegends';
 
 /** Main dash block extents, car-body space (metres). */
 export const DASH = { halfW: 1.0, bottom: 0.6, top: 1.0, face: -0.75, depth: 0.5 } as const;
@@ -49,9 +58,15 @@ const CLUSTER_WELL_DEPTH = 0.04;
 /**
  * How far the well's face sits behind the dials. They used to share one plane,
  * and in the sedan the well won the depth test: the lit numerals were hidden
- * and only the gauge cover showed, as two flat grey discs.
+ * under two flat grey discs.
  */
 const CLUSTER_WELL_RECESS = 0.004;
+
+/** How far the climate knobs and the red buttons stand off the dash face, metres. */
+const KNOB_HEIGHT = 0.024;
+const RED_BUTTON_HEIGHT = 0.014;
+/** Where the climate knobs are turned to, radians (0 = straight up, + = left). */
+const KNOB_SETTINGS = [0.9, 0, -0.7] as const;
 
 export class CarInteriorDashboardBuilder {
     /** Radial/tubular segment counts scale with quality tier. */
@@ -171,9 +186,14 @@ export class CarInteriorDashboardBuilder {
             lowerTrim.position.set(0, 0.625, -0.99);
             this.interiorGroup.add(lowerTrim);
 
-            const ringMat = createAccentMaterial(this.vehicleConfig, CLUSTER_RING_GLOW);
+            // The rings, their halo and the HUD's --ambient-glow (theme.ts) are one
+            // light, so one colour: Cortianics has gold trim and a red cluster.
+            const clusterColor = vehicleGlowColor(this.vehicleConfig);
+            const ringMat = createAccentMaterial({ ...this.vehicleConfig, accentColor: clusterColor }, CLUSTER_RING_GLOW);
+            ringMat.name = 'gaugeRing';
+            const ringRadius = gaugeLayout.dialRadius + 0.008;
             const ringGeo = new THREE.TorusGeometry(
-                gaugeLayout.dialRadius + 0.008,
+                ringRadius,
                 0.006,
                 12,
                 this.segments,
@@ -182,21 +202,22 @@ export class CarInteriorDashboardBuilder {
                 const bezelRing = new THREE.Mesh(ringGeo, ringMat);
                 bezelRing.position.set(pos.x, pos.y, pos.z + 0.004);
                 this.interiorGroup.add(bezelRing);
-            }
 
-            const clusterGlow = createCabinGlowSprite({
-                kind: 'cluster',
-                // Same colour the HUD's --ambient-glow is drawn in (theme.ts).
-                color: parseInt(vehicleGlowColor(this.vehicleConfig).replace('#', '0x')),
-                width: clusterBezelW * 1.15,
-                height: clusterBezelH * 1.35,
-                useShader: this.quality === 'high',
-                reducedMotion: this.reducedMotion,
-            });
-            clusterGlow.mesh.position.set(clusterCx, gaugeLayout.speed.y, gaugeLayout.speed.z + 0.012);
-            clusterGlow.mesh.rotation.set(-0.12, 0, 0);
-            this.interiorGroup.add(clusterGlow.mesh);
-            glowSprites.push(clusterGlow);
+                // Light the ring throws on the well and the edge of the dial.
+                // Level with the ring's middle, so its lit front stays crisp.
+                const halo = createCabinGlowSprite({
+                    kind: 'dial',
+                    color: parseInt(clusterColor.replace('#', '0x')),
+                    width: ringGlowSize(ringRadius),
+                    height: ringGlowSize(ringRadius),
+                    ringRadius,
+                    useShader: this.quality === 'high',
+                    reducedMotion: this.reducedMotion,
+                });
+                halo.mesh.position.set(pos.x, pos.y, pos.z + 0.004);
+                this.interiorGroup.add(halo.mesh);
+                glowSprites.push(halo);
+            }
 
             this.buildDetails();
         }
@@ -272,8 +293,10 @@ export class CarInteriorDashboardBuilder {
         dummy.rotation.set(0, 0, 0);
         dummy.scale.set(1, 1, 1);
 
-        // Climate knobs: knurled cylinders with chrome collars and position indicators.
-        const knobGeo = gf.getCylinder(0.025, 0.025, 0.015, this.segments);
+        // Every control stands on the dash face and points at the driver. A
+        // cylinder's axis is Y: left as built, the knobs and both red buttons
+        // lay on their backs inside upright collars and read as half-discs.
+        const knobGeo = gf.getCylinder(0.022, 0.025, KNOB_HEIGHT, this.segments);
         const knobMat = new THREE.MeshPhysicalMaterial({
             color: 0x2e2e2e,
             roughness: 0.45,
@@ -290,92 +313,111 @@ export class CarInteriorDashboardBuilder {
         const collarBatch = this.lodManager.getBatch('knobCollars')!;
         this.interiorGroup.add(collarBatch);
 
-        const indicatorGeo = gf.getBox(0.015, 0.002, 0.008);
-        const indicatorMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        this.lodManager.registerBatch('indicators', indicatorGeo, indicatorMat, 3);
+        // White print by day, backlit at night. An unlit white here (it was) ignores the night.
+        const indicatorGeo = gf.getBox(0.0025, 0.012, 0.002);
+        this.lodManager.registerBatch('indicators', indicatorGeo, new THREE.MeshStandardMaterial({
+            color: 0xc8c8c4,
+            emissive: LEGEND_EMISSIVE,
+            emissiveIntensity: LEGEND_GLOW,
+            roughness: 0.6,
+        }), 3);
         const indicatorBatch = this.lodManager.getBatch('indicators')!;
         this.interiorGroup.add(indicatorBatch);
+        // A vehicle swap keeps the first cabin's batch and its material, so take the
+        // legend material from the batch: the glow registry was reset for this build.
+        const legendMat = indicatorBatch.material as THREE.MeshStandardMaterial;
+        legendMat.name = 'dashLegend';
+        registerGlowMaterial(legendMat, LEGEND_GLOW);
 
         for (let i = 0; i < CLIMATE_KNOBS.count; i++) {
             const knobX = CLIMATE_KNOBS.x0 + i * CLIMATE_KNOBS.pitch;
-            dummy.position.set(knobX, CLIMATE_KNOBS.y, -0.72);
+            dummy.position.set(knobX, CLIMATE_KNOBS.y, DASH.face + KNOB_HEIGHT / 2);
+            dummy.rotation.set(Math.PI / 2, 0, 0);
             dummy.updateMatrix();
             this.lodManager.addInstance('knobs', dummy.matrix);
+
+            dummy.position.z = DASH.face + 0.002;
+            dummy.rotation.set(0, 0, 0);
+            dummy.updateMatrix();
             this.lodManager.addInstance('knobCollars', dummy.matrix);
 
-            dummy.position.set(knobX, CLIMATE_KNOBS.y, -0.715);
+            // Tick near the rim of the knob's face, each knob at its own setting.
+            const setting = KNOB_SETTINGS[i % KNOB_SETTINGS.length]!;
+            dummy.position.set(
+                knobX - Math.sin(setting) * 0.013,
+                CLIMATE_KNOBS.y + Math.cos(setting) * 0.013,
+                DASH.face + KNOB_HEIGHT,
+            );
+            dummy.rotation.set(0, 0, setting);
             dummy.updateMatrix();
             this.lodManager.addInstance('indicators', dummy.matrix);
         }
         this.lodManager.finalize();
 
-        const hazardGeo = new THREE.CylinderGeometry(0.02, 0.02, 0.008, this.segments);
-        const hazardMat = new THREE.MeshPhysicalMaterial({
-            color: 0xff0000,
-            emissive: 0x330000,
-            emissiveIntensity: 0.3,
-            roughness: 0.3,
-            clearcoat: 0.6,
-            clearcoatRoughness: 0.15,
+        const redButtonMat = new THREE.MeshPhysicalMaterial({
+            color: 0x7c120e,
+            emissive: 0xff2010,
+            emissiveIntensity: RED_BUTTON_GLOW,
+            roughness: 0.45,
+            clearcoat: 0.5,
+            clearcoatRoughness: 0.35,
         });
-        registerGlowMaterial(hazardMat, 0.3);
-        const hazardBtn = new THREE.Mesh(hazardGeo, hazardMat);
+        registerGlowMaterial(redButtonMat, RED_BUTTON_GLOW);
+
+        const hazardGeo = new THREE.CylinderGeometry(HAZARD_BUTTON.r, HAZARD_BUTTON.r, RED_BUTTON_HEIGHT, this.segments);
+        hazardGeo.rotateX(Math.PI / 2);
+        const hazardBtn = new THREE.Mesh(hazardGeo, redButtonMat);
         hazardBtn.name = 'hazardBtn';
-        hazardBtn.position.set(HAZARD_BUTTON.x, HAZARD_BUTTON.y, -0.72);
+        hazardBtn.position.set(HAZARD_BUTTON.x, HAZARD_BUTTON.y, DASH.face + RED_BUTTON_HEIGHT / 2);
         this.interiorGroup.add(hazardBtn);
 
-        const hazardSymbolGeo = new THREE.ConeGeometry(0.008, 0.012, 3);
-        const hazardSymbolMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
-        const hazardSymbol = new THREE.Mesh(hazardSymbolGeo, hazardSymbolMat);
-        hazardSymbol.rotation.x = Math.PI;
-        hazardSymbol.position.set(HAZARD_BUTTON.x, HAZARD_BUTTON.y, -0.715);
-        this.interiorGroup.add(hazardSymbol);
+        // A three-sided torus is a triangle outline. On the button, so it moves with a press.
+        const hazardSymbol = new THREE.Mesh(new THREE.TorusGeometry(0.011, 0.0014, 4, 3), legendMat);
+        hazardSymbol.rotation.z = Math.PI / 2;
+        hazardSymbol.position.set(0, -0.002, RED_BUTTON_HEIGHT / 2);
+        hazardBtn.add(hazardSymbol);
 
-        // Center-stack button bank: extruded caps with depth and chamfers.
-        const btnGeo = this.makeButtonGeometry(BUTTON_BANK.w, BUTTON_BANK.h);
+        // Center-stack button bank: extruded caps with depth and chamfers. The
+        // painted legend is the emitter; the cap around it stays dark plastic.
+        const legends = paintButtonLegends();
         const btnMat = new THREE.MeshPhysicalMaterial({
-            color: 0x3a3a3a,
+            map: legends.print,
             roughness: 0.55,
             metalness: 0.1,
             clearcoat: 0.35,
             clearcoatRoughness: 0.4,
-            emissive: 0xffb060,
-            emissiveIntensity: BUTTON_BACKLIGHT,
+            emissive: CONTENT_MAP_EMISSIVE,
+            emissiveMap: legends.backlight,
+            emissiveIntensity: LEGEND_GLOW,
         });
         btnMat.name = 'dashButtonCap';
-        registerGlowMaterial(btnMat, BUTTON_BACKLIGHT);
+        registerGlowMaterial(btnMat, LEGEND_GLOW);
 
         for (let row = 0; row < BUTTON_BANK.rows; row++) {
             for (let col = 0; col < BUTTON_BANK.cols; col++) {
+                const btnGeo = this.makeButtonGeometry(BUTTON_BANK.w, BUTTON_BANK.h);
+                setButtonLegendUv(btnGeo, row, col);
                 const btn = new THREE.Mesh(btnGeo, btnMat);
                 btn.position.set(
                     BUTTON_BANK.x0 + col * BUTTON_BANK.pitchX,
                     BUTTON_BANK.y0 - row * BUTTON_BANK.pitchY,
-                    -0.722,
+                    DASH.face + 0.0015,
                 );
                 this.interiorGroup.add(btn);
                 this.lodManager.registerDetail(btn);
             }
         }
 
-        const startBtnGeo = new THREE.CylinderGeometry(0.018, 0.018, 0.01, this.segments);
-        const startBtnMat = new THREE.MeshPhysicalMaterial({
-            color: 0xcc0000,
-            emissive: 0x220000,
-            emissiveIntensity: 0.32,
-            roughness: 0.3,
-            metalness: 0.4,
-            clearcoat: 0.8,
-            clearcoatRoughness: 0.1,
-        });
-        registerGlowMaterial(startBtnMat, 0.32);
-        const startBtn = new THREE.Mesh(startBtnGeo, startBtnMat);
-        startBtn.position.set(START_BUTTON.x, START_BUTTON.y, -0.72);
+        const startBtnGeo = new THREE.CylinderGeometry(0.018, 0.018, RED_BUTTON_HEIGHT, this.segments);
+        startBtnGeo.rotateX(Math.PI / 2);
+        const startBtn = new THREE.Mesh(startBtnGeo, redButtonMat);
+        startBtn.name = 'startBtn';
+        startBtn.position.set(START_BUTTON.x, START_BUTTON.y, DASH.face + RED_BUTTON_HEIGHT / 2);
         this.interiorGroup.add(startBtn);
 
         const startRingGeo = new THREE.TorusGeometry(0.02, 0.003, 12, this.segments);
         const startRing = new THREE.Mesh(startRingGeo, chrome);
-        startRing.position.set(START_BUTTON.x, START_BUTTON.y, -0.715);
+        startRing.position.set(START_BUTTON.x, START_BUTTON.y, DASH.face + 0.003);
         this.interiorGroup.add(startRing);
     }
 }

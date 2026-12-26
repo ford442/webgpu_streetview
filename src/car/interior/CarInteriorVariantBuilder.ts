@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { type VehicleConfig, vehicleGlowColor } from '../VehicleManager';
 import { createCabinGlowSprite, type CabinGlowSprite } from './CabinEmitterGlow';
-import { CORTIANICS_HUD_EMISSIVE, LAB_MONITOR_EMISSIVE } from './cabinLightingRamps';
+import { CONTENT_MAP_EMISSIVE, CORTIANICS_HUD_EMISSIVE, SCREEN_ROUGHNESS } from './cabinLightingRamps';
+import { paintLabReadouts, setReadoutUv } from './labReadouts';
 import { registerGlowMaterial } from './MaterialFactory';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
 import { leatherBox } from './leatherTrim';
@@ -52,51 +53,36 @@ export class CarInteriorVariantBuilder {
     }
 
     private buildLabFeatures(): CarInteriorVariantResult {
-        const glowSprites: CabinGlowSprite[] = [];
-        const glowHex = parseInt(vehicleGlowColor(this.vehicleConfig).replace('#', '0x'));
         // Mounted on the face of the dash roll, clear of the infotainment screen
         // below. Their top edge stays under the roll's (y 1.15), off the road.
         const monitorH = 0.125;
         const monitorY = ROLL_MOUNT_BOTTOM + monitorH / 2;
-        const monitorGeo = new THREE.BoxGeometry(0.4, monitorH, 0.05);
-        // Standby screens: a faint teal backlight, not a lit panel. The faces
-        // are blank and span half the dash, so anything stronger out-shines
-        // the cluster at night (the center-display ramp still lifts them).
-        // Matte, or the lap-level dash spill shows as a hot spot in the glass.
-        const monitorMat = new THREE.MeshStandardMaterial({
-            color: 0x041014,
-            emissive: LAB_MONITOR_EMISSIVE,
+        const monitorGeo = new THREE.BoxGeometry(0.39, monitorH, 0.05);
+        const housingMat = new THREE.MeshStandardMaterial({ color: 0x0b0e10, roughness: 0.62, metalness: 0.04 });
+        // The traces are the light: a blank backlit face reads as a glowing slab.
+        const readout = paintLabReadouts(this.vehicleConfig.accentColor);
+        const screenMat = new THREE.MeshStandardMaterial({
+            map: readout,
+            emissive: CONTENT_MAP_EMISSIVE,
+            emissiveMap: readout,
             emissiveIntensity: 0.24,
-            roughness: 0.62,
-            metalness: 0.04,
+            roughness: SCREEN_ROUGHNESS,
         });
 
-        const monitorPositions: Array<[number, number, number]> = [
-            [0.2, monitorY, -0.72],
-            [-0.2, monitorY, -0.72],
-        ];
-        for (const [x, y, z] of monitorPositions) {
-            const monitor = new THREE.Mesh(monitorGeo, monitorMat);
+        [-0.2, 0.2].forEach((x, i) => {
+            const monitor = new THREE.Mesh(monitorGeo, housingMat);
             monitor.name = 'labMonitor';
-            monitor.position.set(x, y, z);
+            monitor.position.set(x, monitorY, -0.72);
             this.interiorGroup.add(monitor);
 
-            if (this.quality !== 'low') {
-                const glow = createCabinGlowSprite({
-                    kind: 'cluster',
-                    color: glowHex,
-                    width: 0.44,
-                    height: monitorH + 0.03,
-                    useShader: this.quality === 'high',
-                    reducedMotion: this.reducedMotion,
-                });
-                glow.mesh.name = 'labMonitorGlow';
-                // Sit on the camera-facing (+Z) face of the 0.05-deep box.
-                glow.mesh.position.set(x, y, z + 0.032);
-                this.interiorGroup.add(glow.mesh);
-                glowSprites.push(glow);
-            }
-        }
+            const screenGeo = new THREE.PlaneGeometry(0.374, 0.109);
+            setReadoutUv(screenGeo, i);
+            const screen = new THREE.Mesh(screenGeo, screenMat);
+            screen.name = 'labMonitorScreen';
+            // On the camera-facing (+Z) face of the 0.05-deep housing.
+            screen.position.z = 0.026;
+            monitor.add(screen);
+        });
 
         const rackGeo = new THREE.BoxGeometry(1.8, 0.6, 0.3);
         const rackMat = new THREE.MeshStandardMaterial({
@@ -108,7 +94,7 @@ export class CarInteriorVariantBuilder {
         rack.position.set(0, 1.0, 0.8);
         this.interiorGroup.add(rack);
 
-        return { glowSprites, auxDisplayMats: [monitorMat] };
+        return { glowSprites: [], auxDisplayMats: [screenMat] };
     }
 
     private buildLimoFeatures(): CarInteriorVariantResult {
@@ -221,17 +207,17 @@ export class CarInteriorVariantBuilder {
         ambientStrip.position.set(CORTIANICS_STRIP.x, CORTIANICS_STRIP.y, -0.75);
         this.interiorGroup.add(ambientStrip);
 
-        const clusterGlow = createCabinGlowSprite({
-            kind: 'cluster',
+        const stripGlow = createCabinGlowSprite({
+            kind: 'strip',
             color: glowHex,
             width: CORTIANICS_STRIP.w,
             height: 0.08,
             useShader: this.quality === 'high',
             reducedMotion: this.reducedMotion,
         });
-        clusterGlow.mesh.position.set(CORTIANICS_STRIP.x, CORTIANICS_STRIP.y, -0.739);
-        this.interiorGroup.add(clusterGlow.mesh);
+        stripGlow.mesh.position.set(CORTIANICS_STRIP.x, CORTIANICS_STRIP.y, -0.739);
+        this.interiorGroup.add(stripGlow.mesh);
 
-        return { glowSprites: [clusterGlow], auxDisplayMats: [hudMat] };
+        return { glowSprites: [stripGlow], auxDisplayMats: [hudMat] };
     }
 }

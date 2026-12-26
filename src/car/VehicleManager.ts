@@ -39,10 +39,10 @@ export interface VehicleConfig {
     dashboardLayout: 'standard' | 'minimal' | 'lab' | 'luxury';
     accentColor: string;
     /**
-     * Colour of the cabin's light *sources*: the cluster halo, ambient strip
-     * and the HUD's `--ambient-glow`. Omitted = `accentColor`. Set it only
-     * where the night light differs from the trim accent (Cortianics: gold
-     * stitching, red cluster). Read it through `vehicleGlowColor`.
+     * Colour of the cabin's light *sources*: the gauge rings and
+     * their halo, the ambient strip and the HUD's `--ambient-glow`. Omitted =
+     * `accentColor`. Set it only where the night light differs from the trim
+     * accent (Cortianics: gold stitching, red cluster). Read it through `vehicleGlowColor`.
      */
     glowColor?: string;
     theme: 'dark' | 'light' | 'neon' | 'clinical';
@@ -99,7 +99,6 @@ export const VEHICLES: Record<VehicleType, VehicleConfig> = {
             temp: { y: 0.56, z: -0.82 },
             dialRadius: 0.08,
             needleLength: 0.062,
-            coverRadius: 0.085,
         },
         steeringWheel: {
             position: { x: -0.335, y: 0.775, z: -0.48 },

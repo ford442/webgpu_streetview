@@ -339,28 +339,10 @@ export class CarInteriorGauges {
             interiorGroup.add(hub);
         }
 
-        // Physical-glass covers over the gauge faces so they pick up the
-        // panorama environment reflections like real instrument glass.
-        const coverMat = new THREE.MeshPhysicalMaterial({
-            color: 0xdde8f0,
-            metalness: 0,
-            roughness: 0.04,
-            transparent: true,
-            opacity: 0.08,
-            depthWrite: false,
-            envMapIntensity: 1.4,
-            clearcoat: 1.0,
-            clearcoatRoughness: 0.06,
-        });
-        const coverGeo = new THREE.CircleGeometry(L.coverRadius, 32);
-        const speedoCover = new THREE.Mesh(coverGeo, coverMat);
-        speedoCover.name = 'gaugeCoverSpeedo';
-        speedoCover.position.set(L.speed.x, L.speed.y, L.speed.z + L.coverZ);
-        interiorGroup.add(speedoCover);
-        const tachoCover = new THREE.Mesh(coverGeo, coverMat);
-        tachoCover.name = 'gaugeCoverTacho';
-        tachoCover.position.set(L.tacho.x, L.tacho.y, L.tacho.z + L.coverZ);
-        interiorGroup.add(tachoCover);
+        // No glass disc over the dials. At an opacity that lets the numerals
+        // through it reflected nothing visible of the pano, but its pale tint
+        // caught every cabin light: grey dials by day, and at night the hidden
+        // instrument spill mirrored as a white dot beside the needle.
 
         return {
             speedometerNeedle: speedNeedle.mesh,

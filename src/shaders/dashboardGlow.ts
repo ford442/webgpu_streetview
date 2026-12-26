@@ -22,14 +22,15 @@ uniform float pulseSpeed;
 uniform float pulseAmount;
 uniform vec3 glowCenter;
 uniform float glowRadius;
+uniform float ringRadius;
 uniform float falloff;
 
 varying vec2 vUv;
 varying vec3 vWorldPosition;
 
 void main() {
-  // Distance from glow source
-  float dist = length(vWorldPosition - glowCenter);
+  // Distance from glow source: the centre, or a lit ring around it (ringRadius > 0)
+  float dist = abs(length(vWorldPosition - glowCenter) - ringRadius);
 
   // Volumetric falloff
   float glow = 1.0 - smoothstep(0.0, glowRadius, dist);
@@ -42,10 +43,11 @@ void main() {
   // Apply intensity
   glow *= intensity;
 
-  // Radial gradient from UV center for screen-space softness
+  // Radial gradient from UV center for screen-space softness. A ring's falloff
+  // ends inside its quad; only the centre pool needs the edge fade.
   float uvDist = length(vUv - vec2(0.5));
   float vignette = 1.0 - smoothstep(0.0, 0.7, uvDist);
-  glow *= vignette;
+  glow *= mix(vignette, 1.0, step(0.0001, ringRadius));
 
   vec3 color = glowColor * glow;
 
@@ -62,6 +64,8 @@ export interface DashboardGlowUniforms {
   pulseAmount: { value: number };
   glowCenter: { value: THREE.Vector3 };
   glowRadius: { value: number };
+  /** Radius of the lit ring the falloff is measured from; 0 = a point source at `glowCenter`. */
+  ringRadius: { value: number };
   falloff: { value: number };
 }
 
@@ -74,6 +78,7 @@ export function createDashboardGlowUniforms(): DashboardGlowUniforms {
     pulseAmount: { value: 0.15 },
     glowCenter: { value: new THREE.Vector3(0.0, -0.3, 0.5) },
     glowRadius: { value: 1.5 },
+    ringRadius: { value: 0 },
     falloff: { value: 2.0 },
   };
 }
