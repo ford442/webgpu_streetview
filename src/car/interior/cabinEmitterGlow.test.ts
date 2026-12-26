@@ -2,9 +2,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import {
-  BASIC_GLOW_GAIN,
-  SHADER_GLOW_GAIN,
+  GLOW_GAIN,
   createCabinGlowSprite,
+  haloProfile,
+  ringGlowSize,
   setCabinGlowLevel,
 } from './CabinEmitterGlow';
 import { resetCabinMaterialBackendForTests } from './cabinMaterialBackend';
@@ -79,7 +80,7 @@ describe('cabin emitter glow sprites', () => {
     parentUnder(sprite.mesh, 0);
 
     setCabinGlowLevel(sprite, 0.5, 3, false);
-    expect(sprite.uniforms!.intensity.value).toBeCloseTo(0.5 * SHADER_GLOW_GAIN, 6);
+    expect(sprite.uniforms!.intensity.value).toBeCloseTo(0.5 * GLOW_GAIN, 6);
     expect(sprite.uniforms!.time.value).toBe(3);
     expect(sprite.mesh.visible).toBe(true);
 
@@ -87,7 +88,7 @@ describe('cabin emitter glow sprites', () => {
     expect(sprite.mesh.visible).toBe(false);
 
     setCabinGlowLevel(sprite, 7, 5, false);
-    expect(sprite.uniforms!.intensity.value).toBeCloseTo(SHADER_GLOW_GAIN, 6);
+    expect(sprite.uniforms!.intensity.value).toBeCloseTo(GLOW_GAIN, 6);
   });
 
   it('freezes the pulse under reduced motion', () => {
@@ -107,7 +108,7 @@ describe('cabin emitter glow sprites', () => {
   it('drives the medium quad by opacity with the basic gain', () => {
     vi.spyOn(HTMLCanvasElement.prototype, 'getContext' as never).mockReturnValue(null as never);
     const sprite = createCabinGlowSprite({
-      kind: 'cluster',
+      kind: 'strip',
       color: 0x4caf50,
       width: 0.6,
       height: 0.3,
@@ -120,7 +121,7 @@ describe('cabin emitter glow sprites', () => {
     expect(mat.transparent).toBe(true);
 
     setCabinGlowLevel(sprite, 0.5, 0, false);
-    expect(mat.opacity).toBeCloseTo(0.5 * BASIC_GLOW_GAIN, 6);
+    expect(mat.opacity).toBeCloseTo(0.5 * GLOW_GAIN, 6);
     expect(sprite.mesh.visible).toBe(true);
 
     setCabinGlowLevel(sprite, 0.01, 0, false);
@@ -177,5 +178,34 @@ describe('cabin emitter glow sprites', () => {
       reducedMotion: false,
     });
     expect((sprite.mesh.material as THREE.MeshBasicMaterial).alphaMap).toBeNull();
+  });
+
+  describe('ring halos (gauge bezels)', () => {
+    const ring = 0.093;
+
+    it('peak on the lit ring, not in the middle of the dial', () => {
+      const reach = ringGlowSize(ring) / 2;
+      expect(haloProfile(ring, reach, ring)).toBe(1);
+      expect(haloProfile(0, reach, ring)).toBe(0);
+      expect(haloProfile(reach, reach, ring)).toBeCloseTo(0, 9);
+      // Tight: most of the light is gone 3 cm out, sooner over the dial's numerals.
+      expect(haloProfile(ring + 0.03, reach, ring)).toBeLessThan(0.25);
+      expect(haloProfile(ring - 0.02, reach, ring)).toBeCloseTo(0, 9);
+    });
+
+    it('neighbouring dials do not flood the well between them', () => {
+      // Sedan: dials 0.30 m apart, so the midpoint is 0.15 m from both.
+      expect(haloProfile(0.15, ringGlowSize(ring) / 2, ring)).toBe(0);
+    });
+
+    it('hands the shader the ring radius; a dome halo stays a centre pool', () => {
+      const dial = createCabinGlowSprite({
+        kind: 'dial', color: 0x4caf50, width: ringGlowSize(ring), height: ringGlowSize(ring),
+        ringRadius: ring, useShader: true, reducedMotion: true,
+      });
+      expect(dial.uniforms!.ringRadius.value).toBe(ring);
+      expect(dial.uniforms!.glowRadius.value).toBeLessThan(ring);
+      expect(shaderSprite().uniforms!.ringRadius.value).toBe(0);
+    });
   });
 });

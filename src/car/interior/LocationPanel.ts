@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { type PanoLocationInfo, headingToCompass } from '../../services/maps/panoLocation';
-import { CONTENT_MAP_EMISSIVE, locationPanelGlowFromNight } from './cabinLightingRamps';
+import { CONTENT_MAP_EMISSIVE, SCREEN_ROUGHNESS, locationPanelGlowFromNight } from './cabinLightingRamps';
 import { LOCATION_PANEL } from './centerStackLayout';
 
 /**
@@ -50,7 +50,7 @@ export class LocationPanel {
       emissive: new THREE.Color(CONTENT_MAP_EMISSIVE),
       emissiveIntensity: 0.6,
       emissiveMap: this.texture,
-      roughness: 0.28,
+      roughness: SCREEN_ROUGHNESS,
       metalness: 0.15,
     });
 

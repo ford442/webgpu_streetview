@@ -99,25 +99,35 @@ export const CLUSTER_WELL_EMISSIVE = 0x10120e;
 /** Housing behind the infotainment screen. The live screen is the emitter. */
 export const DISPLAY_HOUSING_EMISSIVE = 0x0e1012;
 
-/** Cortianics HUD bar: blank like the lab monitors, so it idles under the cluster too. */
+/** Cortianics HUD bar: a blank strip with no content, so it idles under the cluster. */
 export const CORTIANICS_HUD_EMISSIVE = 0x2c3f45;
 
 /**
- * Base backlight of the centre-stack button caps (`cabinGlowScale` multiplies
- * it). The whole cap emits, not a legend on it, so it has to stay a dim amber
- * lift: at 0.28 the bank was the brightest thing in the night cabin.
+ * Backlit legends on the centre-stack controls: button lettering, knob ticks,
+ * the hazard triangle (registry base, `cabinGlowScale` multiplies it). Only the
+ * marking emits, never the cap, so it can be as bright as the gauge rings and
+ * still put a fraction of their light on screen.
  */
-export const BUTTON_BACKLIGHT = 0.06;
+export const LEGEND_GLOW = 0.45;
+export const LEGEND_EMISSIVE = 0xffb060;
+
+/** Red push-button faces (hazard, start): a dim tell-tale under their legends. */
+export const RED_BUTTON_GLOW = 0.05;
+
+/**
+ * Roughness of every lit screen on the dash. An anti-glare coating: the
+ * instrument spill is a point light standing in for the screens' own glow, and
+ * anything glossier (they were 0.25-0.35, two under polished glass) mirrors it
+ * back at the driver as a cream patch with a white dot in it.
+ */
+export const SCREEN_ROUGHNESS = 0.7;
 
 /**
  * Registry bases of the two accent outlines on the dash. The gauge rings lead:
  * at 0.55 the infotainment frame was the brightest line in the night cabin.
  */
-export const CLUSTER_RING_GLOW = 0.45;
-export const DISPLAY_FRAME_GLOW = 0.26;
-
-/** Science-lab monitor face: blank standby screens, dark enough to sit under the cluster rings. */
-export const LAB_MONITOR_EMISSIVE = 0x05262b;
+export const CLUSTER_RING_GLOW = 0.36;
+export const DISPLAY_FRAME_GLOW = 0.22;
 
 /**
  * Linear albedo scale for lacquered accent trim (dash strips, gauge bezel
@@ -404,11 +414,20 @@ export function cabinEmitterTargets(input: CabinRampInput): CabinEmitterTargets 
   };
 }
 
-export function clusterGlowLevel(input: CabinRampInput): number {
+/**
+ * Additive halo around each lit gauge ring. It peaks on the ring and is gone
+ * within a few centimetres (`CabinEmitterGlow`): the old single quad over the
+ * whole well peaked between the dials, where nothing emits. Keep it well under
+ * the ring's own `CLUSTER_RING_GLOW`; at 0.36 the cluster was a neon sign.
+ */
+export function dialHaloLevel(input: CabinRampInput): number {
   const night = Math.max(0, Math.min(1, input.effectiveNight));
-  // The halo quad spans the whole cluster well, so any real strength floods
-  // it into one flat slab (measured: it was the well's largest contributor).
-  // Keep it a faint lift; ticks, numerals and needles carry the cluster.
+  return night * 0.12 + (input.headlightsOn ? night * 0.02 : 0);
+}
+
+/** Halo along the Cortianics ambient strip: a faint lift on the dash behind it. */
+export function stripGlowLevel(input: CabinRampInput): number {
+  const night = Math.max(0, Math.min(1, input.effectiveNight));
   return night * 0.1 + (input.headlightsOn ? night * 0.02 : 0);
 }
 

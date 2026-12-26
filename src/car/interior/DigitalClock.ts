@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import type { PanoLocationInfo } from '../../services/maps/panoLocation';
-import { CONTENT_MAP_EMISSIVE } from './cabinLightingRamps';
+import { CONTENT_MAP_EMISSIVE, SCREEN_ROUGHNESS } from './cabinLightingRamps';
 import { DASH_CLOCK } from './centerStackLayout';
 import { getZonedClock } from '../../services/geo/localTime';
 import { preloadTimeZoneLookup, resolveTimeZone } from '../../services/geo/panoTimeZone';
@@ -62,7 +62,7 @@ export class DigitalClock {
       emissive: new THREE.Color(CONTENT_MAP_EMISSIVE),
       emissiveIntensity: 0.75,
       emissiveMap: this.texture,
-      roughness: 0.25,
+      roughness: SCREEN_ROUGHNESS,
       metalness: 0.15,
       transparent: true,
       opacity: 0.95,

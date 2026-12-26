@@ -5,12 +5,13 @@ import {
     cabinEmitterTargets,
     cabinFillTargets,
     headlightsSpotIntensity,
-    clusterGlowLevel,
     dayIblLevel,
+    dialHaloLevel,
     domeGlowLevel,
     headlinerBounceLevel,
     iblIntensityFromNight,
     overcastTint,
+    stripGlowLevel,
     sunBaseIntensityFromStrength,
     sunNightFactorFromAltitude,
     sunIntensityUnderWeather,
@@ -339,11 +340,13 @@ export class CarInteriorLightingManager {
         }
 
         const t = frameNow() * 0.001;
+        const haloLevels = {
+            dial: dialHaloLevel(rampIn),
+            strip: stripGlowLevel(rampIn),
+            dome: domeGlowLevel(rampIn),
+        };
         for (const glow of this.emitterGlows) {
-            const level = glow.kind === 'dome'
-                ? domeGlowLevel(rampIn)
-                : clusterGlowLevel(rampIn);
-            setCabinGlowLevel(glow, level, t, this.reducedMotion);
+            setCabinGlowLevel(glow, haloLevels[glow.kind], t, this.reducedMotion);
         }
     }
 

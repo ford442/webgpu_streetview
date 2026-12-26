@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { GLOW_GAIN } from './CabinEmitterGlow';
 import {
   CLUSTER_RING_GLOW,
   CLUSTER_WELL_EMISSIVE,
@@ -7,13 +8,12 @@ import {
   DISPLAY_FRAME_GLOW,
   DISPLAY_HOUSING_EMISSIVE,
   HORIZON_IBL_LEVEL,
-  LAB_MONITOR_EMISSIVE,
   cabinEmitterTargets,
   cabinFillTargets,
   cabinGlowScale,
   centerDisplayGlowFromNight,
-  clusterGlowLevel,
   dayIblLevel,
+  dialHaloLevel,
   domeGlowLevel,
   gaugeDialGlow,
   gaugeNeedleGlow,
@@ -23,6 +23,7 @@ import {
   locationPanelGlowFromNight,
   overcastTint,
   overcastTintMix,
+  stripGlowLevel,
   sunBaseIntensityFromStrength,
   sunNightFactorFromAltitude,
   sunSideFromBearing,
@@ -202,12 +203,9 @@ describe('cabinLightingRamps', () => {
     expect(emit.cluster).toBeLessThan(0.3);
     expect(emit.centerDisplay).toBeGreaterThan(0.15);
     expect(emit.domeFixture).toBe(0);
-    expect(clusterGlowLevel({
-      effectiveNight: 0,
-      rain: 0,
-      headlightsOn: false,
-      domeLightOn: false,
-    })).toBe(0);
+    for (const halo of [dialHaloLevel, stripGlowLevel]) {
+      expect(halo({ effectiveNight: 0, rain: 0, headlightsOn: true, domeLightOn: false })).toBe(0);
+    }
   });
 
   it('rain dims direct fill and adds bounce instead of ambient', () => {
@@ -295,13 +293,20 @@ describe('cabinLightingRamps', () => {
     expect(cabinEmitterTargets({ ...base, clinical: true })).toEqual(
       cabinEmitterTargets(base),
     );
-    expect(clusterGlowLevel({ ...base, clinical: true })).toBe(
-      clusterGlowLevel(base),
-    );
+    expect(dialHaloLevel({ ...base, clinical: true })).toBe(dialHaloLevel(base));
     expect(domeGlowLevel({ ...base, clinical: true })).toBe(
       domeGlowLevel(base),
     );
   });
+
+  it('ring halos rise with the night and stay well under the ring that throws them', () => {
+    const at = (effectiveNight: number) =>
+      dialHaloLevel({ effectiveNight, rain: 0, headlightsOn: true, domeLightOn: false }) * GLOW_GAIN;
+    expect(at(0.5)).toBeGreaterThan(at(0));
+    expect(at(1)).toBeGreaterThan(at(0.5));
+    expect(at(1)).toBeLessThan(CLUSTER_RING_GLOW * cabinGlowScale(1, true, 0) * 0.25);
+  });
+
   it('keeps gauge dials and needles near-dark by day and brightest at night', () => {
     const still = { rpmFrac: 0, breathe: 0, headlightsOn: false };
     const day = { ...still, effectiveNight: 0 };
@@ -383,7 +388,6 @@ describe('cabinLightingRamps', () => {
     expect(CONTENT_MAP_EMISSIVE).toBe(0xffffff);
     expect(luma(CLUSTER_WELL_EMISSIVE)).toBeLessThan(0.02);
     expect(luma(DISPLAY_HOUSING_EMISSIVE)).toBeLessThan(0.02);
-    expect(luma(LAB_MONITOR_EMISSIVE)).toBeLessThan(0.02);
     expect(luma(DASH_SPILL_COLOR)).toBeGreaterThan(0.6);
     const r = (DASH_SPILL_COLOR >> 16) & 255;
     const g = (DASH_SPILL_COLOR >> 8) & 255;
