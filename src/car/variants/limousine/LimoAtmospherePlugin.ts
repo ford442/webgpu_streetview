@@ -391,8 +391,9 @@ export class LimoAtmosphere {
         return { ...this.state };
     }
 
-    update(_deltaTime: number): void {
-        tickLimoAtmosphere(this.state, this.moodLights, this.ceilingLights, frameNow() * 0.001);
+    /** Under reduced motion the mood and ceiling lamps hold their mid level. */
+    update(_deltaTime: number, reducedMotion = false): void {
+        tickLimoAtmosphere(this.state, this.moodLights, this.ceilingLights, frameNow() * 0.001, reducedMotion);
     }
 
     dispose(): void {

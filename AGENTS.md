@@ -1177,6 +1177,8 @@ Run this after touching `RearviewMirror.ts`, `rearViewFeed.ts`, `useRearViewFeed
 4. **Night exposure**
    - Apply the Night time-of-day preset (or max night slider). Toggle headlights and dome light.
    - **Pass**: scene reads as night but road + cabin UI remain readable; headlights clearly lift the forward road; not crushed near-black.
+   - Enter car mode by day, park, then press Night (and back) without hopping: the whole cabin follows at once, dash, doors, wheel and pillars included. A part that stays daylit means `PanoEnvironment.refreshMaterials` is not reaching it (three's WebGPU renderer does not watch `scene.environmentIntensity`). Automated: `PanoEnvironment.test.ts`; harness: `scripts/capture-cabin-look.mjs` with `from=0&night=1`.
+   - Science lab at night, dome off: its pale dash and doors stay darker than the road and the cluster.
    - Look at the side, rearview and visor vanity mirrors: their glass dims with the cabin and none of them outshines the cluster (their photographs are always daylight).
    - Dome on, look up: a warm lens with a dark bezel, a soft halo on the headliner behind it, and the headliner lifted out of black but still darker than the view outside. Dome off: only the unlit fixture. Convertible: twin map lamps on the windshield header light up instead, with the switch between them; nothing hangs in the sky.
    - Dials: numerals and ticks are legible in every vehicle with gauges, at every quality tier; two flat grey discs mean something is in front of (or level with) the dial faces.

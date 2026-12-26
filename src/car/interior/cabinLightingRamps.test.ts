@@ -267,6 +267,24 @@ describe('cabinLightingRamps', () => {
     expect(night.rightWindow).toBeCloseTo(sedanNight.rightWindow, 5);
   });
 
+  it('pale lab trim gets less night sky and lamp spill, and the same by day', () => {
+    // Same share of light on ~10x the albedo would out-shine the cluster and the road.
+    expect(iblIntensityFromNight(1, 1, true)).toBeLessThan(iblIntensityFromNight(1) * 0.6);
+    expect(iblIntensityFromNight(1, 1, true)).toBeGreaterThan(0.05); // #171: still readable
+    expect(iblIntensityFromNight(0, 0.7, true)).toBe(iblIntensityFromNight(0, 0.7));
+    // A low sun changes where the ramp starts, never the night floor.
+    expect(iblIntensityFromNight(1, 0.45, true)).toBeCloseTo(iblIntensityFromNight(1, 1, true), 10);
+
+    const night = { effectiveNight: 1, rain: 1, headlightsOn: true, domeLightOn: true };
+    const pale = cabinFillTargets({ ...night, clinical: true });
+    const dark = cabinFillTargets(night);
+    expect(pale.dash).toBeCloseTo(dark.dash / 2, 6);
+    expect(pale.bounce).toBeLessThan(dark.bounce);
+    expect(pale.bounce).toBeGreaterThan(0);
+    // The switch still does the same thing.
+    expect(pale.dome).toBe(dark.dome);
+  });
+
   it('clinical theme does not change emitter or glow ramps', () => {
     const base = {
       effectiveNight: 1,

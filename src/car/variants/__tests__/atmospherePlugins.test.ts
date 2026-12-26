@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import * as fs from 'fs';
 import * as path from 'path';
 import * as THREE from 'three';
@@ -187,5 +187,39 @@ describe('variant lights stay out of the front cabin at night', () => {
         settle(limo, 1);
         limo.setMoodLighting('business');
         expect(unboundedLevel(group)).toBeCloseTo(0, 6);
+    });
+});
+
+describe('variant plugins under reduced motion', () => {
+    /** Everything a plugin animates: lamp levels, screen glow, fan blades. */
+    const state = (group: THREE.Group): number[] => {
+        const values: number[] = [];
+        group.traverse((o) => {
+            if (o instanceof THREE.Light) values.push(o.intensity);
+            if (!(o instanceof THREE.Mesh)) return;
+            values.push(o.rotation.z, (o.material as THREE.MeshStandardMaterial).emissiveIntensity ?? 0);
+        });
+        return values;
+    };
+    const plugins = {
+        limousine: (g: THREE.Group) => new LimoAtmosphere(g, 'limousine'),
+        'science-lab': (g: THREE.Group) => new ScienceLabAtmosphere(g),
+    };
+
+    it.each(Object.entries(plugins))('%s: nothing pulses or spins', (_name, make) => {
+        const now = vi.spyOn(performance, 'now').mockReturnValue(1000);
+        const group = new THREE.Group();
+        const plugin = make(group);
+        plugin.update(0.1, true);
+        const first = state(group);
+        now.mockReturnValue(2700);
+        plugin.update(0.4, true);
+        expect(state(group)).toEqual(first);
+
+        // Without the preference both do move.
+        plugin.update(0.4, false);
+        expect(state(group)).not.toEqual(first);
+        plugin.dispose();
+        now.mockRestore();
     });
 });

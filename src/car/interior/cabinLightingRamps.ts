@@ -31,7 +31,7 @@ export interface CabinRampInput {
   rain: number;
   headlightsOn: boolean;
   domeLightOn: boolean;
-  /** Science-lab clinical theme: cooler, slightly brighter day fill. */
+  /** Science-lab clinical theme: cooler, slightly brighter day fill; pale trim, so less lamp spill at night. */
   clinical?: boolean;
   /**
    * -1…1 lateral sun position in the car's frame (`sunSideFromBearing`):
@@ -211,6 +211,16 @@ export const HORIZON_IBL_LEVEL = 0.45;
 const NIGHT_IBL_LEVEL = 0.18;
 
 /**
+ * The same for a cabin in pale trim. The lab's dash and doors return about ten
+ * times the light the dark cabins do, so the level that just lifts black leather
+ * out of black left them brighter than the cluster and the road outside.
+ */
+const NIGHT_IBL_LEVEL_PALE = 0.09;
+
+/** Share of the instrument spill and headlight bounce a pale cabin needs for the same reason. */
+const PALE_SPILL = 0.5;
+
+/**
  * Daytime pano IBL level for a direct-sun strength (`sunStrengthFromAltitude`).
  * Street View panos are photographed in daylight, so at golden hour the map
  * still holds a midday sky. Left at full level it added the warm low sun *on
@@ -225,11 +235,13 @@ export function dayIblLevel(sunStrength: number): number {
 /**
  * Pano IBL contribution: keep enough by day for leather/dash, dim hard at
  * night. `dayLevel` (`dayIblLevel`) is where the night ramp starts from; the
- * night end is fixed, so a low sun never lowers the #171 night floor.
+ * night end is fixed, so a low sun never lowers the #171 night floor. `clinical`
+ * is the pale lab trim, which needs less to reach the same floor.
  */
-export function iblIntensityFromNight(effectiveNight: number, dayLevel = 1): number {
+export function iblIntensityFromNight(effectiveNight: number, dayLevel = 1, clinical = false): number {
   const n = Math.max(0, Math.min(1, effectiveNight));
-  return dayLevel + (NIGHT_IBL_LEVEL - dayLevel) * n;
+  const nightLevel = clinical ? NIGHT_IBL_LEVEL_PALE : NIGHT_IBL_LEVEL;
+  return dayLevel + (nightLevel - dayLevel) * n;
 }
 
 /**
@@ -337,18 +349,19 @@ export function cabinFillTargets(input: CabinRampInput): CabinFillTargets {
   // Headlights: a little dash bounce, not a cabin flood. Rain adds bounce
   // (wet road scatter) instead of extra ambient; with the lamps on at night
   // the wet road throws some of their beam back up at the dash.
+  const spill = input.clinical ? PALE_SPILL : 1;
   const bounce =
-    (input.headlightsOn ? night * 0.14 : 0) +
+    (input.headlightsOn ? night * 0.14 * spill : 0) +
     rain * 0.1 * (0.3 + day * 0.7) +
-    (input.headlightsOn ? rain * night * 0.05 : 0);
+    (input.headlightsOn ? rain * night * 0.05 * spill : 0);
   // The spill sits ~0.45 m off the dash face (`DASH_SPILL_POSITION`), so it
   // lands as a patch between the cluster and the centre stack. At the old
   // 0.22 + 0.1 that patch out-shone the cluster at night; half that keeps it
   // a glow around the instruments.
   const dash =
-    night * 0.11 +
-    (input.headlightsOn ? night * 0.05 : 0) +
-    (input.domeLightOn ? 0.02 : 0);
+    (night * 0.11 +
+      (input.headlightsOn ? night * 0.05 : 0) +
+      (input.domeLightOn ? 0.02 : 0)) * spill;
   // Downward spot (LightingBuilder). 4.5 puts the wheel rim and seats at a
   // readable warm level at night without clipping what sits right under it
   // (real-GPU shots, luma 0–255, dome off → on: wheel 5 → 35, dash top

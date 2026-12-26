@@ -29,3 +29,8 @@ describe('dashClusterNotch', () => {
     expect(n.x1).toBeLessThan(DASH.halfW);
   });
 });
+
+it('every dash with bezel rings has dials to put in them', () => {
+  // The rings come with the dash. The science lab had no gauges, so its cluster was two empty hoops.
+  for (const v of Object.values(VEHICLES)) if (v.hasDashboard) expect(v.hasGauges, v.type).toBe(true);
+});
