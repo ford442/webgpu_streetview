@@ -82,6 +82,14 @@ describe('cabin albedo', () => {
     expect(frame.color.g).toBeGreaterThan(0.012);
   });
 
+  it('the lab dash is pale plastic, not paper', () => {
+    const { dashboard } = createMaterials(VEHICLES['science-lab'], GPU_PROFILES.medium);
+    const sedan = createMaterials(VEHICLES.sedan, GPU_PROFILES.medium).dashboard;
+    // At ~0.5 it was as bright as the sky by day and out-shone the cluster at night.
+    expect(dashboard.color.g).toBeLessThan(0.36);
+    expect(dashboard.color.g).toBeGreaterThan(sedan.color.g * 4);
+  });
+
   // The leather canvas is painted in sRGB. Untagged, three samples it as linear
   // data and the seats, visor and armrests come out ~4x too bright: pale plaid
   // by day and a cream slab under the dome lamp instead of dark leather.

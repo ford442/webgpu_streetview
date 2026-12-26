@@ -322,9 +322,9 @@ export function createMaterials(
     dark: 0x343438,
     light: 0x3e3e42,
     neon: 0x0a0a1a,
-    // Cool instrument-bay grey — lighter than sedan, not hospital-white
-    // so night IBL (0.18) does not read as a fluorescent room.
-    clinical: 0xb4bcc0,
+    // Cool instrument-bay grey (linear ~0.3): pale plastic, not paper. At
+    // 0xb4bcc0 (~0.5) the dash was as bright as the sky by day.
+    clinical: 0x8f989c,
   };
   const dashColor = cortianics
     ? 0x24262a

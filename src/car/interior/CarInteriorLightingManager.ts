@@ -227,7 +227,7 @@ export class CarInteriorLightingManager {
     }
 
     public getIblIntensity(nightIntensity?: number): number {
-        return iblIntensityFromNight(this.getEffectiveNight(nightIntensity), this.dayIbl);
+        return iblIntensityFromNight(this.getEffectiveNight(nightIntensity), this.dayIbl, this.clinical);
     }
 
     /** 0-1 rain intensity; dims the sun and diffuses window light. */

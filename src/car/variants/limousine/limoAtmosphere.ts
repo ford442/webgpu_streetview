@@ -94,14 +94,16 @@ export function tickLimoAtmosphere(
     moodLights: THREE.PointLight[],
     ceilingLights: THREE.SpotLight[],
     nowSec: number,
+    reducedMotion = false,
 ): void {
+    const swing = reducedMotion ? 0 : 1;
     if (state.entertainmentOn && state.moodLighting === 'party') {
         moodLights.forEach((light, idx) => {
             const offset = idx * Math.PI / 2;
-            light.intensity = 0.5 + Math.sin(nowSec * 2 + offset) * 0.3;
+            light.intensity = 0.5 + Math.sin(nowSec * 2 + offset) * 0.3 * swing;
         });
     }
     ceilingLights.forEach((light, idx) => {
-        light.intensity = 0.2 + Math.sin(nowSec * 0.5 + idx) * 0.1;
+        light.intensity = 0.2 + Math.sin(nowSec * 0.5 + idx) * 0.1 * swing;
     });
 }

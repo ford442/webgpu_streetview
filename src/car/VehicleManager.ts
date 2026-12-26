@@ -122,7 +122,7 @@ export const VEHICLES: Record<VehicleType, VehicleConfig> = {
         hasSideMirrors: true,
         hasWipers: true,
         hasDashboard: true,
-        hasGauges: false,
+        hasGauges: true,
         cameraPosition: { x: -0.3, y: 1.28, z: -0.05 },
         defaultSeatOffset: 0.24,
         cameraFov: { base: 62, min: 34, max: 92 },

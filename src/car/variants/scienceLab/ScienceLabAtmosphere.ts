@@ -164,11 +164,12 @@ export class ScienceLabAtmosphere {
         Object.assign(this.state.instrumentReadings, readings);
     }
 
-    update(deltaTime: number): void {
-        this.blinkTime += deltaTime;
+    /** Under reduced motion the fans stand still and the screens hold steady. */
+    update(deltaTime: number, reducedMotion = false): void {
+        if (!reducedMotion) this.blinkTime += deltaTime;
 
         this.equipmentFans.forEach((fan, index) => {
-            if (this.state.equipmentActive) {
+            if (this.state.equipmentActive && !reducedMotion) {
                 fan.children.forEach((child, childIndex) => {
                     if (childIndex > 0) {
                         child.rotation.z += this.fanRotationSpeed * deltaTime * (index % 2 === 0 ? 1 : -1);

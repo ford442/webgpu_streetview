@@ -194,8 +194,8 @@ export function updateCarMode(carHeading: number, headYaw: number, headPitch: nu
     }
 
     // Update limo/lab atmosphere (mood lighting, equipment fans, etc.).
-    state.limoAtmosphere.update(deltaTime);
-    state.labAtmosphere.update(deltaTime);
+    state.limoAtmosphere.update(deltaTime, state.interior.reducedMotion);
+    state.labAtmosphere.update(deltaTime, state.interior.reducedMotion);
 
     // The car rig never rotates: carHeading only re-aims world-anchored
     // lighting, and the camera (under the head pivot) takes the car-local head
