@@ -12,7 +12,9 @@
  * `defaultSeatOffset`, which is where the app puts the driver; omitted = 0), pano=1 (give the vanity mirror a daylight canvas, as
  * the scraped one is), rear=1 (bind a synthetic daylight sample to the rearview glass; no request),
  * portal=1 (publish the synthetic road as the road's frame, so rain on the windshield is drawn by the
- * portal, the app's usual WebGPU path; omitted = the decal fallback), wipers=1.
+ * portal, the app's usual WebGPU path; omitted = the decal fallback), wipers=1, from=<night> (draw
+ * the cabin at that night level first, then switch, as a driver pressing Night does; the frame must
+ * match a boot straight into the target state).
  * Diagnostics: `probe` (emitter attribution over `region=x0,y0,x1,y1` as frame
  * fractions, default the cluster well), `sprites=0` (hide the glow halos for a
  * with/without pair), `glowgain=<n>` (force shader-halo intensity), and
@@ -68,6 +70,7 @@ const pano = q.get('pano') === '1';
 const rear = q.get('rear') === '1';
 const portal = q.get('portal') === '1';
 const wipers = q.get('wipers') === '1';
+const from = q.has('from') ? Number(q.get('from')) : null;
 const hideSprites = q.get('sprites') === '0';
 const regionRect = (q.get('region') ?? '0.36,0.52,0.6,0.68').split(',').map(Number) as [number, number, number, number];
 
@@ -75,19 +78,20 @@ const out: Record<string, unknown> = {};
 (window as unknown as { __out: unknown }).__out = out;
 const errors: string[] = [];
 
-/** Day: blue sky over warm ground; night: near-black with a sodium-lit horizon. */
-function makeEquirect(dark: number): HTMLCanvasElement {
+/**
+ * Blue sky over warm ground, whatever `night` is: a Street View pano is a daylight photo, and
+ * the cabin only ever dims it (`iblIntensityFromNight`).
+ */
+function makeEquirect(): HTMLCanvasElement {
     const c = document.createElement('canvas');
     c.width = 256;
     c.height = 128;
     const g = c.getContext('2d')!;
     const grad = g.createLinearGradient(0, 0, 0, 128);
-    const mix = (a: number[], b: number[]) => a.map((v, i) => Math.round(v * (1 - dark) + b[i]! * dark));
-    const [s0, s1, h, gr] = [mix([70, 130, 220], [4, 6, 14]), mix([180, 210, 240], [20, 18, 22]), mix([230, 225, 210], [70, 45, 20]), mix([90, 80, 70], [10, 9, 8])];
-    grad.addColorStop(0, `rgb(${s0})`);
-    grad.addColorStop(0.45, `rgb(${s1})`);
-    grad.addColorStop(0.5, `rgb(${h})`);
-    grad.addColorStop(1, `rgb(${gr})`);
+    grad.addColorStop(0, 'rgb(70,130,220)');
+    grad.addColorStop(0.45, 'rgb(180,210,240)');
+    grad.addColorStop(0.5, 'rgb(230,225,210)');
+    grad.addColorStop(1, 'rgb(90,80,70)');
     g.fillStyle = grad;
     g.fillRect(0, 0, 256, 128);
     return c;
@@ -213,7 +217,7 @@ async function main() {
     const interior = getState()!.interior;
     interior.lightingManager.setReducedMotion(true);
     if (seat !== null) interior.setSeatOffset(seat === 'default' ? getVehicleConfig(vehicle).defaultSeatOffset : Number(seat));
-    interior.setEnvironmentFromPano(makeEquirect(Math.min(1, night)), 0);
+    interior.setEnvironmentFromPano(makeEquirect(), 0);
     interior.setSunPosition(az, alt);
     interior.setWeatherIntensity(rain);
     interior.setDomeLight(dome);
@@ -226,15 +230,29 @@ async function main() {
         });
     }
 
-    // The rig lerps ~5% a frame, so 30 rendered frames only reach ~79% of a
-    // target. Step it to its resting state first; none of this draws.
-    for (let i = 0; i < settle; i++) interior.lightingManager.setInteriorLighting(hl, night, dome);
-
-    for (let f = 0; f < frames; f++) {
-        // updateCarMode takes the car-local head pose in radians, +yaw = look LEFT.
-        updateCarMode(0, (-yaw * Math.PI) / 180, (pitch * Math.PI) / 180, 0, night, hl, dome);
-        await new Promise((r) => setTimeout(r, 0));
+    const draw = async (nightLevel: number, count: number) => {
+        for (let f = 0; f < count; f++) {
+            // A real animation frame each: three refreshes its light uniforms once per frame id.
+            await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+            // updateCarMode takes the car-local head pose in radians, +yaw = look LEFT.
+            updateCarMode(0, (-yaw * Math.PI) / 180, (pitch * Math.PI) / 180, 0, nightLevel, hl, dome);
+        }
+    };
+    if (from !== null) {
+        interior.setSunPosition(az, from > 0.5 ? -0.4 : 0.6);
+        await draw(from, 2);
+        interior.setSunPosition(az, alt);
     }
+
+    // The rig and the variant plugins lerp ~5% a frame, so 30 rendered frames only reach
+    // ~79% of a target. Step them to their resting state first; none of this draws.
+    for (let i = 0; i < settle; i++) {
+        interior.lightingManager.setInteriorLighting(hl, night, dome);
+        const effectiveNight = interior.getEffectiveNight();
+        getState()!.limoAtmosphere.setNightFactor(effectiveNight);
+        getState()!.labAtmosphere.setNightFactor(effectiveNight);
+    }
+    await draw(night, frames);
     await device.queue.onSubmittedWorkDone();
 
     // Where each glow halo landed: world position and screen NDC (x,y in -1..1).

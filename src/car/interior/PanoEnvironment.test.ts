@@ -1,5 +1,6 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as THREE from 'three';
+import NodeMaterialObserver from 'three/src/materials/nodes/manager/NodeMaterialObserver.js';
 
 /**
  * Heading alignment and night dim moved off the old three-0.160 workarounds
@@ -20,6 +21,7 @@ vi.mock('./cabinPmrem', () => ({
     })),
 }));
 
+import { resetCabinMaterialBackendForTests, setCabinMaterialBackend } from './cabinMaterialBackend';
 import { PanoEnvironment, headingRotationY } from './PanoEnvironment';
 
 const renderer = {} as never;
@@ -110,5 +112,91 @@ describe('PanoEnvironment', () => {
         env.dispose();
         expect(second.dispose).toHaveBeenCalledTimes(1);
         expect(pmremDispose).toHaveBeenCalledTimes(1);
+    });
+});
+
+/**
+ * three re-uploads a WebGPU object's uniforms only when its own observer sees a
+ * change, and that never looks at the scene's IBL level or rotation. Run the
+ * real observer: entering the car by day and pressing Night left the dash, doors
+ * and wheel in daylight, because only the first object per shader followed.
+ */
+describe('PanoEnvironment on WebGPU: every object follows the IBL', () => {
+    beforeEach(() => setCabinMaterialBackend('webgpu'));
+    afterEach(resetCabinMaterialBackendForTests);
+
+    /** A cabin of parts that share one shader, already drawn once. */
+    function drawnCabin() {
+        const { scene, env } = make();
+        const shared = new THREE.MeshPhysicalMaterial();
+        const parts = [shared, shared, new THREE.MeshStandardMaterial()].map(
+            (mat) => new THREE.Mesh(new THREE.BoxGeometry(), mat),
+        );
+        scene.add(...parts);
+        env.setFromEquirect(equirect(), 0);
+
+        const observer = new NodeMaterialObserver({
+            object: parts[0],
+            material: shared,
+            renderer: { overrideNodes: { modelViewMatrix: null, modelNormalViewMatrix: null } },
+        } as never);
+        const renderObjects = parts.map((object) => ({
+            object, material: object.material, geometry: object.geometry, bundle: null, lightsNode: { getLights: () => [] },
+        }));
+        let renderId = 0;
+        /** Which parts re-upload their uniforms in the next frame. */
+        const draw = () => {
+            renderId++;
+            return renderObjects.map((ro) => observer.needsRefresh(
+                ro as never, { renderId, renderer: { getMRT: () => null } } as never,
+            ));
+        };
+        expect(draw()).toEqual([true, true, true]);
+        return { env, draw };
+    }
+
+    it('is needed: with nothing changed only the first object refreshes', () => {
+        const { env, draw } = drawnCabin();
+        expect(draw()).toEqual([true, false, false]);
+        env.dispose();
+    });
+
+    it('reaches every part when the level changes, once', () => {
+        const { env, draw } = drawnCabin();
+        env.setIntensity(0.18);
+        expect(draw()).toEqual([true, true, true]);
+        expect(draw()).toEqual([true, false, false]);
+        env.dispose();
+    });
+
+    it('two changes before one frame do not cancel out', () => {
+        const { env, draw } = drawnCabin();
+        env.setIntensity(0.18);
+        env.setIntensity(1);
+        env.setCarHeading(90);
+        expect(draw()).toEqual([true, true, true]);
+        env.dispose();
+    });
+
+    it('reaches every part as the car turns, but not for a wobble under two degrees', () => {
+        const { env, draw } = drawnCabin();
+        env.setCarHeading(20);
+        expect(draw()).toEqual([true, true, true]);
+        env.setCarHeading(21);
+        expect(draw()).toEqual([true, false, false]);
+        // Small steps add up: the car may not drift away from its reflections.
+        env.setCarHeading(21.9);
+        env.setCarHeading(22.8);
+        expect(draw()).toEqual([true, true, true]);
+        env.dispose();
+    });
+
+    it('the signal is far too small to be a look change', () => {
+        const { scene, env } = make();
+        const mat = new THREE.MeshStandardMaterial({ envMapIntensity: 0.3 });
+        scene.add(new THREE.Mesh(new THREE.BufferGeometry(), mat));
+        for (let i = 0; i < 1000; i++) env.setIntensity(i % 2);
+        expect(mat.envMapIntensity).toBeCloseTo(0.3, 5);
+        env.dispose();
     });
 });

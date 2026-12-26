@@ -1,7 +1,15 @@
 import * as THREE from 'three';
 import { type CabinRenderer } from './createCabinRenderer';
+import { getCabinMaterialBackend } from './cabinMaterialBackend';
 import { createCabinPmrem, type CabinEnvTarget, type CabinPmrem } from './cabinPmrem';
 import { carRelativeBearing } from '../../config/carSpatialModel';
+
+/**
+ * Car turn (radians) worth re-uploading every object's IBL rotation for: 2°. Even
+ * the chrome blurs the pano far more than that, and a refresh costs a millisecond
+ * or two of JS, so slow steering should not pay it on every frame.
+ */
+const ROTATION_REFRESH_STEP = Math.PI / 90;
 
 /**
  * PanoEnvironment
@@ -22,7 +30,8 @@ import { carRelativeBearing } from '../../config/carSpatialModel';
  *   `scene.environmentIntensity`; the node path picks one or the other in
  *   `MaterialProperties.js`) — authored values only bite when a material sets
  *   its own `envMap`, which no cabin material does. So there is nothing to
- *   scale per material, and the old full-scene walk was already inert.
+ *   scale per material. On WebGPU the materials still have to be told that the
+ *   scene value moved: see `refreshMaterials`.
  */
 export class PanoEnvironment {
     private pmrem: CabinPmrem | null = null;
@@ -30,6 +39,8 @@ export class PanoEnvironment {
     private intensity = 1;
     private centerHeading = 0;
     private carHeading = 0;
+    /** IBL rotation the materials were last refreshed for. */
+    private refreshedRotation = 0;
 
     constructor(
         private readonly renderer: CabinRenderer,
@@ -82,7 +93,12 @@ export class PanoEnvironment {
     public setCarHeading(carHeading: number): void {
         if (carHeading === this.carHeading) return;
         this.carHeading = carHeading;
-        if (this.currentRT) this.applyRotation();
+        if (!this.currentRT) return;
+        this.applyRotation();
+        const rotation = this.scene.environmentRotation.y;
+        if (Math.abs(rotation - this.refreshedRotation) < ROTATION_REFRESH_STEP) return;
+        this.refreshedRotation = rotation;
+        this.refreshMaterials();
     }
 
     private applyRotation(): void {
@@ -100,6 +116,35 @@ export class PanoEnvironment {
         if (Math.abs(clamped - this.intensity) < 0.01) return;
         this.intensity = clamped;
         this.scene.environmentIntensity = clamped;
+        this.refreshMaterials();
+    }
+
+    /**
+     * Make every cabin object take the scene's new IBL level / rotation.
+     *
+     * three's WebGPU renderer re-uploads an object's uniforms only when its
+     * `NodeMaterialObserver` sees a change, and that compares the material and
+     * the matrix, never `scene.environmentIntensity` / `environmentRotation`.
+     * Only the first object of each shader followed them; the dash, doors, wheel
+     * and pillars kept the level they were first drawn with until the next hop
+     * swapped the texture. Pressing Night by day left them in full daylight.
+     *
+     * `envMapIntensity` is on the observer's list and unused here (see the class
+     * comment), so a step too small to matter is the signal. It only ever goes
+     * up: two refreshes before one render must not cancel out.
+     */
+    private refreshMaterials(): void {
+        if (getCabinMaterialBackend() !== 'webgpu') return; // WebGL re-reads the scene every frame
+        const seen = new Set<THREE.Material>();
+        this.scene.traverse((object) => {
+            const { material } = object as THREE.Mesh;
+            if (!material) return;
+            for (const mat of Array.isArray(material) ? material : [material]) {
+                if (seen.has(mat) || !(mat instanceof THREE.MeshStandardMaterial)) continue;
+                seen.add(mat);
+                mat.envMapIntensity += 1e-9;
+            }
+        });
     }
 
     public dispose(): void {
