@@ -20,6 +20,7 @@ import type { VanityMirrorUniforms } from '../../shaders/vanityMirror';
 import type { WindowWeatherOverlayUniforms } from '../../shaders/windowWeatherOverlay';
 import type { CupLiquidUniforms } from '../../shaders/cupLiquid';
 import { DROPLET_SHADE } from '../../shaders/glassDroplets';
+import { SUN_APERTURE, SUN_PATCH_GAIN, SUN_SHADE_LEVEL } from './sunAperture';
 import {
     WorldPlaneClippingGroup,
     createWindshieldPortalTslMaterial,
@@ -42,6 +43,8 @@ const {
     mix,
     positionWorld,
     pow,
+    renderGroup,
+    select,
     sin,
     smoothstep,
     step,
@@ -327,6 +330,64 @@ function createDashboardGlowTslMaterial(
     return withUniforms(material, live);
 }
 
+/**
+ * The sun light's colour, per fragment: its radiance where `sunReachesCabin`
+ * says it gets in, and a trace of it in the shade (`sunAperture.ts`, the
+ * reference; keep the two in step). Set as the light's
+ * `colorNode`, so every lit cabin material gets the shadow without a change of
+ * its own, a shadow map or an extra pass.
+ *
+ * The uniforms are in `renderGroup`, like three's own light uniforms. In the
+ * default object group only the first object of each shader would follow the sun
+ * (see `PanoEnvironment.refreshMaterials`).
+ */
+function createSunThroughGlassNode(light: THREE.DirectionalLight, roofShade: () => number) {
+    const a = SUN_APERTURE;
+    const radiance = uniform(new THREE.Color())
+        .setGroup(renderGroup)
+        .onRenderUpdate(function () {
+            this.value.copy(light.color).multiplyScalar(light.intensity * SUN_PATCH_GAIN);
+        });
+    const sun = uniform(new THREE.Vector3(0, 1, 0))
+        .setGroup(renderGroup)
+        .onRenderUpdate(function () {
+            this.value.copy(light.position).sub(light.target.position).normalize();
+        });
+    const roof = uniform(0).setGroup(renderGroup).onRenderUpdate(() => roofShade());
+
+    const edge = (at: number, x: ReturnType<typeof float>) =>
+        smoothstep(float(at - a.soft), float(at + a.soft), x);
+
+    return Fn(() => {
+        const p = positionWorld;
+        const ahead = sun.z.lessThan(0);
+        const sx = select(sun.x.lessThan(0), float(-1), float(1));
+        const sz = select(ahead, float(-1), float(1));
+        const toX = sx.mul(a.sideX).sub(p.x).toVar();
+        const toZ = select(ahead, float(a.frontZ), float(a.rearZ)).sub(p.z).toVar();
+
+        const tx = toX.mul(sx).div(max(abs(sun.x), 1e-4)).max(0).toVar();
+        const tz = toZ.mul(sz).div(max(abs(sun.z), 1e-4)).max(0).toVar();
+        const t = tx.min(tz).toVar();
+        const exitY = p.y.add(sun.y.mul(t)).toVar();
+
+        const endSill = select(ahead, float(a.frontSill), float(a.rearSill));
+        const sill = select(tx.lessThan(tz), float(a.sideSill), endSill);
+        const overSill = smoothstep(sill.sub(a.soft), sill.add(a.soft), exitY);
+        const overHeader = edge(a.header, exitY).toVar();
+
+        const planLength = max(length(vec2(sun.x, sun.z)), 1e-4);
+        const miss = abs(toX.mul(sun.z).sub(toZ.mul(sun.x))).div(planLength);
+        const pillar = edge(a.pillarHalf, miss)
+            .oneMinus()
+            .mul(step(float(1e-5), t))
+            .mul(overHeader.oneMinus());
+
+        const reaches = overSill.mul(overHeader.mul(roof).oneMinus()).mul(pillar.oneMinus());
+        return radiance.mul(mix(float(SUN_SHADE_LEVEL), float(1), reaches));
+    })();
+}
+
 export interface CabinTslApi {
     createVanityMirrorMaterial: typeof createVanityMirrorTslMaterial;
     createRearviewMirrorMaterial: typeof createRearviewMirrorTslMaterial;
@@ -337,6 +398,8 @@ export interface CabinTslApi {
     createWorldPlaneClippingGroup: (localPlanes: THREE.Plane[]) => THREE.Object3D;
     createCupLiquidMaterial: typeof createCupLiquidTslMaterial;
     createDashboardGlowMaterial: typeof createDashboardGlowTslMaterial;
+    /** `colorNode` for the cabin's sun: direct light only where it comes in through a window. */
+    createSunThroughGlassNode: typeof createSunThroughGlassNode;
 }
 
 /** @public Read off the dynamic `import()` in `createCabinRenderer.ts` (knip cannot see that). */
@@ -348,4 +411,5 @@ export const cabinTslApi: CabinTslApi = {
     createWorldPlaneClippingGroup: (localPlanes) => new WorldPlaneClippingGroup(localPlanes),
     createCupLiquidMaterial: createCupLiquidTslMaterial,
     createDashboardGlowMaterial: createDashboardGlowTslMaterial,
+    createSunThroughGlassNode,
 };

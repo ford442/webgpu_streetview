@@ -10,6 +10,7 @@ import { PerformanceProfiler } from './PerformanceProfiler';
 import { createMaterials } from './MaterialFactory';
 import { buildInteriorLighting } from './LightingBuilder';
 import { PanoEnvironment } from './PanoEnvironment';
+import { roofShade } from './sunAperture';
 import { CarInteriorAnimator } from './CarInteriorAnimator';
 import { CarInteriorRenderer } from './CarInteriorRenderer';
 import { CarInteriorLightingManager } from './CarInteriorLightingManager';
@@ -204,7 +205,11 @@ export function bootstrapCarInterior(
     // uninitialized and car mode dies with a leftover empty canvas.
     host.microInteractions = microInteractions;
 
-    const lights = buildInteriorLighting(scene, interiorGroup, renderer, vehicleConfig, { quality });
+    const lights = buildInteriorLighting(scene, interiorGroup, renderer, vehicleConfig, {
+        quality,
+        // Off `host`: a vehicle swap changes the config, the roof button the height.
+        roofShade: () => roofShade(roofGroup.position.y, host.vehicleConfig.hasRoof),
+    });
     const panoEnvironment = new PanoEnvironment(renderer, scene);
 
     try {

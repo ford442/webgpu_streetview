@@ -4,6 +4,8 @@ import { DASH_SPILL_COLOR } from './cabinLightingRamps';
 import { DOME_LAMP } from './CabinDomeLamp';
 import { type CabinRenderer } from './createCabinRenderer';
 import { createCabinPmrem } from './cabinPmrem';
+import { getCabinMaterialBackend } from './cabinMaterialBackend';
+import { getCabinTslApi } from './cabinTslRegistry';
 
 export interface InteriorLights {
   hemisphereLight: THREE.HemisphereLight;
@@ -41,6 +43,8 @@ const DASH_SPILL_POSITION = { x: 0.08, y: 0.68, z: -0.3 } as const;
 
 export interface InteriorLightingOptions {
   quality?: 'high' | 'medium' | 'low';
+  /** How much of the roof is over the cabin (`sunAperture.roofShade`), read every frame. Omitted = an open car. */
+  roofShade?: () => number;
 }
 
 /**
@@ -183,6 +187,12 @@ export function buildInteriorLighting(
   sunLight.position.set(0, 20, 0);
   scene.add(sunLight);
   scene.add(sunLight.target);
+  // Shadowed by the car body, analytically (`sunAperture.ts`). A node, so WebGPU
+  // only: the `?cabin=webgl` fallback keeps the plain light.
+  if (getCabinMaterialBackend() === 'webgpu') {
+    const node = getCabinTslApi()?.createSunThroughGlassNode(sunLight, options.roofShade ?? (() => 0));
+    Object.assign(sunLight, { colorNode: node });
+  }
 
   return {
     hemisphereLight,
