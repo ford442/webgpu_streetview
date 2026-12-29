@@ -3,6 +3,8 @@ import { type CabinRenderer } from './createCabinRenderer';
 import { getCabinMaterialBackend } from './cabinMaterialBackend';
 import { createCabinPmrem, type CabinEnvTarget, type CabinPmrem } from './cabinPmrem';
 import { carRelativeBearing } from '../../config/carSpatialModel';
+import { NEUTRAL_SKY_GRADE, type SkyGrade } from './cabinLightingRamps';
+import { PanoSkyGrader } from './panoSkyGrade';
 
 /**
  * Car turn (radians) worth re-uploading every object's IBL rotation for: 2°. Even
@@ -10,6 +12,22 @@ import { carRelativeBearing } from '../../config/carSpatialModel';
  * or two of JS, so slow steering should not pay it on every frame.
  */
 const ROTATION_REFRESH_STEP = Math.PI / 90;
+
+/**
+ * Colour change worth re-filtering the pano for: ~2 ms to colour the 512x256
+ * image, plus the filter passes. Small enough not to show on a slider drag, large
+ * enough that a full drag costs a few dozen refilters, not one per frame.
+ */
+const SKY_GRADE_STEP = 0.03;
+
+function sameSkyGrade(a: SkyGrade, b: SkyGrade): boolean {
+    // A sky that clears goes all the way back to the photo.
+    if ((a.keep === 1) !== (b.keep === 1)) return false;
+    return Math.max(
+        Math.abs(a.keep - b.keep),
+        ...a.add.map((v, i) => Math.abs(v - b.add[i]!)),
+    ) < SKY_GRADE_STEP;
+}
 
 /**
  * PanoEnvironment
@@ -32,10 +50,16 @@ const ROTATION_REFRESH_STEP = Math.PI / 90;
  *   its own `envMap`, which no cabin material does. So there is nothing to
  *   scale per material. On WebGPU the materials still have to be told that the
  *   scene value moved: see `refreshMaterials`.
+ * - Hour and weather colour (`setSkyGrade`) is painted into the source image:
+ *   three has no environment tint. The filtered result goes back into the same
+ *   render target, so the texture the materials hold stays the same one.
  */
 export class PanoEnvironment {
     private pmrem: CabinPmrem | null = null;
     private currentRT: CabinEnvTarget | null = null;
+    private readonly grader = new PanoSkyGrader();
+    private equirect: HTMLCanvasElement | null = null;
+    private skyGrade: SkyGrade = NEUTRAL_SKY_GRADE;
     private intensity = 1;
     private centerHeading = 0;
     private carHeading = 0;
@@ -59,17 +83,9 @@ export class PanoEnvironment {
      * long since initialized and the synchronous path is safe.
      */
     public setFromEquirect(equirect: HTMLCanvasElement, centerHeading: number): void {
-        const texture = new THREE.CanvasTexture(equirect);
-        texture.mapping = THREE.EquirectangularReflectionMapping;
-        texture.colorSpace = THREE.SRGBColorSpace;
-
-        if (!this.pmrem) this.pmrem = createCabinPmrem(this.renderer);
-        if (!this.pmrem) {
-            texture.dispose();
-            return;
-        }
-        const newRT = this.pmrem.fromEquirectangular(texture);
-        texture.dispose();
+        this.equirect = equirect;
+        const newRT = this.filter(equirect);
+        if (!newRT) return;
 
         const oldEnv = this.scene.environment;
         this.scene.environment = newRT.texture;
@@ -84,6 +100,28 @@ export class PanoEnvironment {
         // Re-assert the current dim level in case it was set before the first
         // pano arrived (a fresh scene defaults to 1).
         this.scene.environmentIntensity = this.intensity;
+    }
+
+    /** PMREM of the graded equirect, into `target` when one is given. */
+    private filter(equirect: HTMLCanvasElement, target?: CabinEnvTarget): CabinEnvTarget | null {
+        if (!this.pmrem) this.pmrem = createCabinPmrem(this.renderer);
+        if (!this.pmrem) return null;
+        const texture = new THREE.CanvasTexture(this.grader.grade(equirect, this.skyGrade));
+        texture.mapping = THREE.EquirectangularReflectionMapping;
+        texture.colorSpace = THREE.SRGBColorSpace;
+        const filtered = this.pmrem.fromEquirectangular(texture, target);
+        texture.dispose();
+        return filtered;
+    }
+
+    /**
+     * Colour the sky the cabin reflects for the hour and the weather. Kept across
+     * hops: the next pano arrives already graded. No-op below a visible step.
+     */
+    public setSkyGrade(grade: SkyGrade): void {
+        if (sameSkyGrade(grade, this.skyGrade)) return;
+        this.skyGrade = grade;
+        if (this.currentRT && this.equirect) this.filter(this.equirect, this.currentRT);
     }
 
     /**
@@ -148,6 +186,7 @@ export class PanoEnvironment {
     }
 
     public dispose(): void {
+        this.equirect = null;
         if (this.currentRT) {
             this.currentRT.dispose();
             this.currentRT = null;

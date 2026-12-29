@@ -50,7 +50,7 @@ export function setCarPanoEnvironment(equirect: HTMLCanvasElement, centerHeading
 }
 
 /**
- * Aim the cabin's sun light at the real sun for the pano's location/time.
+ * Aim the cabin's sun light at the sun the road is lit by.
  * @param azimuth  - SunCalc azimuth in radians (0 = south, positive west)
  * @param altitude - SunCalc altitude in radians (0 = horizon)
  */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import * as THREE from 'three';
 import { CarInteriorLightingManager } from './CarInteriorLightingManager';
-import { cabinEmitterTargets, cabinFillTargets } from './cabinLightingRamps';
+import { NEUTRAL_SKY_GRADE, cabinEmitterTargets, cabinFillTargets } from './cabinLightingRamps';
 
 function makeRig(clinical = false) {
   const sun = new THREE.DirectionalLight(0xffffff, 0);
@@ -133,5 +133,28 @@ describe('CarInteriorLightingManager pano IBL', () => {
 
     manager.setSunState(0.6, 0.6);
     expect(manager.getIblIntensity(0)).toBe(1);
+  });
+});
+
+describe('CarInteriorLightingManager pano colour', () => {
+  it('takes the pano at face value until there is a sun, then follows hour, night and rain', () => {
+    const { manager } = makeRig();
+    expect(manager.getSkyGrade(0)).toEqual(NEUTRAL_SKY_GRADE);
+
+    manager.setSunState(0.6, 0.6);
+    expect(manager.getSkyGrade(0)).toEqual(NEUTRAL_SKY_GRADE);
+
+    manager.setSunState(0.6, 0.05);
+    const golden = manager.getSkyGrade(0);
+    expect(golden.add[0]).toBeGreaterThan(golden.add[2]);
+
+    const night = manager.getSkyGrade(1);
+    expect(night.add[2]).toBeGreaterThan(night.add[0]);
+
+    manager.setSunState(0.6, 0.6);
+    manager.setWeatherIntensity(1);
+    expect(manager.getSkyGrade(0).keep).toBeLessThan(0.5);
+    manager.setWeatherIntensity(0);
+    expect(manager.getSkyGrade(0)).toEqual(NEUTRAL_SKY_GRADE);
   });
 });

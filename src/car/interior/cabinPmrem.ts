@@ -30,8 +30,11 @@ export interface CabinEnvTarget {
 export interface CabinPmrem {
     /** Studio-cube / room IBL. Safe to call before the backend is initialized. */
     fromSceneAsync(scene: THREE.Scene, sigma?: number, near?: number, far?: number): Promise<CabinEnvTarget>;
-    /** Pano IBL. Call only once the renderer is drawing frames. */
-    fromEquirectangular(equirectangular: THREE.Texture): CabinEnvTarget;
+    /**
+     * Pano IBL. Call only once the renderer is drawing frames. `target` (one this
+     * generator returned for an image of the same size) is refilled in place.
+     */
+    fromEquirectangular(equirectangular: THREE.Texture, target?: CabinEnvTarget): CabinEnvTarget;
     dispose(): void;
 }
 
@@ -60,7 +63,7 @@ export function createCabinPmrem(renderer: CabinRenderer): CabinPmrem | null {
         return {
             fromSceneAsync: (scene, sigma, near, far) =>
                 generator.fromSceneAsync(scene, sigma, near, far),
-            fromEquirectangular: (equirectangular) => generator.fromEquirectangular(equirectangular),
+            fromEquirectangular: (equirectangular, target) => generator.fromEquirectangular(equirectangular, target),
             dispose: () => generator.dispose(),
         };
     }
@@ -71,7 +74,8 @@ export function createCabinPmrem(renderer: CabinRenderer): CabinPmrem | null {
         // one signature.
         fromSceneAsync: (scene, sigma, near, far) =>
             Promise.resolve(generator.fromScene(scene, sigma, near, far)),
-        fromEquirectangular: (equirectangular) => generator.fromEquirectangular(equirectangular),
+        fromEquirectangular: (equirectangular, target) =>
+            generator.fromEquirectangular(equirectangular, target as THREE.WebGLRenderTarget | undefined),
         dispose: () => generator.dispose(),
     };
 }

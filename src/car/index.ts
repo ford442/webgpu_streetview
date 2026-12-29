@@ -47,6 +47,7 @@ export {
 } from './carModeRuntime';
 
 // Lazy-side exports: modules only the lazy car chunk reaches. Never import from main-bundle code.
+export { cabinSunAltitude } from './interior/cabinLightingRamps';
 export { CabinAudio } from './audio/CabinAudio';
 export { DashboardUI } from './DashboardUI';
 export { createCabinPovSync } from './input/cabinPovSync';

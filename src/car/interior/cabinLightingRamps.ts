@@ -71,10 +71,28 @@ export function windowFillBalance(sunSide: number, rain: number): { left: number
   return { left: 1 - split, right: 1 + split };
 }
 
-/** Below-horizon night factor; fully night by nautical twilight (~-12°). */
+/** Sun depth below the horizon at which the cabin is fully in night: nautical twilight (~12°). */
+const FULL_NIGHT_DEPTH = 0.21;
+
+/** Below-horizon night factor; fully night by nautical twilight. */
 export function sunNightFactorFromAltitude(altitudeRad: number): number {
   if (altitudeRad >= 0) return 0;
-  return Math.min(1, -altitudeRad / 0.21);
+  return Math.min(1, -altitudeRad / FULL_NIGHT_DEPTH);
+}
+
+/**
+ * Sun altitude to light the cabin with, given the night the road is drawn at.
+ * The night slider and the grades move the road's night without moving the sun,
+ * so a sun left below the horizon must not hold the cabin in the dark beside a
+ * road that is back in daylight. Above the horizon the sun is taken as it is.
+ */
+export function cabinSunAltitude(altitudeRad: number, roadNight: number): number {
+  return Math.max(altitudeRad, -Math.max(0, Math.min(1, roadNight)) * FULL_NIGHT_DEPTH);
+}
+
+/** Golden hour: 1 with the sun on the horizon, 0 from ~20° away from it. */
+export function goldenHourFactor(altitudeRad: number): number {
+  return Math.max(0, 1 - Math.abs(Math.sin(altitudeRad)) / 0.35);
 }
 
 /** Direct-sun strength: ramps in over the first ~14° of altitude. */
@@ -212,6 +230,48 @@ export function overcastTint(rgb: LinearRgb, rain: number): [number, number, num
     rgb[1] + (lum * OVERCAST_BIAS[1] - rgb[1]) * mix,
     rgb[2] + (lum * OVERCAST_BIAS[2] - rgb[2]) * mix,
   ];
+}
+
+/**
+ * Recolours the pano the cabin reflects, per linear texel:
+ * `texel * keep + luminance(texel) * add`. Every tone below has luminance ~1,
+ * so this moves hue and saturation only; `iblIntensityFromNight` owns the level.
+ */
+export interface SkyGrade {
+  keep: number;
+  add: LinearRgb;
+}
+
+/** The photograph as it was taken. */
+export const NEUTRAL_SKY_GRADE: SkyGrade = { keep: 1, add: [0, 0, 0] };
+
+/** Low-sun sky: the rig's golden sky tint (`SKY_GOLDEN`) at luminance 1. */
+const GOLDEN_SKY_TONE: LinearRgb = [1.56, 0.89, 0.43];
+
+/** Moonlit sky: grey with a trace of cool. More, and trim beside the warm dash spill turns lavender. */
+const NIGHT_SKY_TONE: LinearRgb = [0.95, 1.0, 1.14];
+
+/** Share of the photo's own colour that golden hour / night replace. Night matches `applyNight` on the road. */
+const GOLDEN_SKY_MIX = 0.6;
+const NIGHT_SKY_MIX = 0.55;
+
+/**
+ * Colour of the sky the cabin reflects. Street View panos are daylight photos,
+ * so the map holds a blue noon sky whatever the sun, the night ramp and the rain
+ * have done to the lamps. The dash roll and the glass-side trim mirror it, and
+ * stayed navy through golden hour, a downpour and the night.
+ *
+ * Golden hour and night share the first mix (night takes over as it falls);
+ * rain then greys the result by the same amount it greys the lamps.
+ */
+export function skyGrade(input: { sunAltitude: number; effectiveNight: number; rain: number }): SkyGrade {
+  const night = Math.max(0, Math.min(1, input.effectiveNight));
+  const golden = goldenHourFactor(input.sunAltitude) * (1 - night) * GOLDEN_SKY_MIX;
+  const moonlit = night * NIGHT_SKY_MIX;
+  const grey = overcastTintMix(input.rain);
+  const tone = (c: 0 | 1 | 2) =>
+    (golden * GOLDEN_SKY_TONE[c] + moonlit * NIGHT_SKY_TONE[c]) * (1 - grey) + OVERCAST_BIAS[c] * grey;
+  return { keep: (1 - golden - moonlit) * (1 - grey), add: [tone(0), tone(1), tone(2)] };
 }
 
 /** Pano IBL level with the sun on the horizon (1 = sun ~14° up or higher). */

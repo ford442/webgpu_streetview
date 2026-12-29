@@ -9,9 +9,6 @@ import {
   useWeatherSettings,
 } from '../hooks/useEnvironmentSettings';
 import { useVehicleSettings, MAX_SEAT_DISTANCE } from '../hooks/useVehicleSettings';
-import { usePanoInfoPanel } from '../hooks/usePanoInfoPanel';
-import { useCabinRouteGuidance } from './car/useCabinRouteGuidance';
-import { useCabinEnvironment } from '../hooks/useCabinEnvironment';
 import { useRearViewFeed } from '../hooks/useRearViewFeed';
 import CarInputHandler from '../components/CarInputHandler';
 import { XrCockpitButton } from './car/XrCockpitButton';
@@ -21,6 +18,7 @@ import { povStore, usePovEffect, useCruiseFlag } from '../state';
 import { useGearHopAdvance } from './car/useGearHopAdvance';
 import { useCabinRadioBinding } from './car/useCabinRadioBinding';
 import { useCarDashboardBridge } from './car/useCarDashboardBridge';
+import { CabinFeeds } from './car/CabinFeeds';
 import { CarControlModeOverlay } from './car/CarControlModeOverlay';
 import { CarLeverFallbacks } from './car/CarLeverFallbacks';
 import { fireAndForget } from '../config/fireAndForget';
@@ -75,10 +73,6 @@ const CarModeView: React.FC<CarModeViewProps> = ({ mapsApiKey }) => {
     setSeatDistance,
   } = useVehicleSettings();
 
-  usePanoInfoPanel(panorama, position);
-  useCabinRouteGuidance();
-  useCabinEnvironment(panorama, position);
-
   const rearFeed = useRearViewFeed({ apiKey: mapsApiKey, active: true });
 
   const containerRef = useRef<HTMLDivElement>(null);
@@ -116,6 +110,7 @@ const CarModeView: React.FC<CarModeViewProps> = ({ mapsApiKey }) => {
   } = useCabinRadioBinding({ panorama, position });
 
   const {
+    cabinEpoch,
     telemetry,
     steeringInputRef,
     isDashboardControlAtPoint,
@@ -198,6 +193,8 @@ const CarModeView: React.FC<CarModeViewProps> = ({ mapsApiKey }) => {
         cursor: 'default',
       }}
     >
+      {cabinEpoch > 0 && <CabinFeeds key={cabinEpoch} panorama={panorama} position={position} />}
+
       <CarInputHandler
         targetRef={containerRef}
         isDashboardControlAtPoint={isDashboardControlAtPoint}

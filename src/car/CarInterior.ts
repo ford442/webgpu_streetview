@@ -196,8 +196,15 @@ export class CarInterior implements CarInteriorAssemblyHost {
     }
 
     public setEnvironmentFromPano(equirect: HTMLCanvasElement, centerHeading: number): void {
+        // Grade first, so the new pano is filtered once.
+        this.syncPanoLight();
         this.panoEnvironment.setFromEquirect(equirect, centerHeading);
-        this.panoEnvironment.setIntensity(this.lightingManager.getIblIntensity());
+    }
+
+    /** Give the pano IBL the level and colour of the current sun, night and rain. */
+    private syncPanoLight(nightIntensity?: number): void {
+        this.panoEnvironment.setIntensity(this.lightingManager.getIblIntensity(nightIntensity));
+        this.panoEnvironment.setSkyGrade(this.lightingManager.getSkyGrade(nightIntensity));
     }
 
     public setSunPosition(azimuth: number, altitude: number): void {
@@ -206,7 +213,7 @@ export class CarInterior implements CarInteriorAssemblyHost {
         // setInteriorLighting use — sun-only here dropped the screens to day
         // glow on every hop under a Night preset.
         const night = this.lightingManager.getEffectiveNight();
-        this.panoEnvironment.setIntensity(this.lightingManager.getIblIntensity());
+        this.syncPanoLight();
         this.locationPanel?.setNightGlow(night);
         this.centerDisplay?.setNightGlow(night);
         this.lastSunAzimuth = azimuth;
@@ -361,7 +368,7 @@ export class CarInterior implements CarInteriorAssemblyHost {
         // stay at day glow while the cluster goes night.
         this.locationPanel?.setNightGlow(effectiveNight);
         this.centerDisplay?.setNightGlow(effectiveNight);
-        this.panoEnvironment.setIntensity(this.lightingManager.getIblIntensity(nightIntensity));
+        this.syncPanoLight(nightIntensity);
         this.vanityMirror?.setNightFactor(effectiveNight);
         this.animator?.setNightFactor(effectiveNight);
         this.animator?.setHeadlightsOn(headlightsOn);

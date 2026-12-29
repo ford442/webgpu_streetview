@@ -10,7 +10,9 @@ import NodeMaterialObserver from 'three/src/materials/nodes/manager/NodeMaterial
  */
 
 const target = () => ({ texture: new THREE.Texture(), dispose: vi.fn() });
-const fromEquirectangular = vi.fn(target);
+const fromEquirectangular = vi.fn(
+    (_equirect: THREE.Texture, into?: ReturnType<typeof target>) => into ?? target(),
+);
 const pmremDispose = vi.fn();
 
 vi.mock('./cabinPmrem', () => ({
@@ -42,10 +44,28 @@ function equirect(): HTMLCanvasElement {
     return { width: 256, height: 128 } as HTMLCanvasElement;
 }
 
+/** An equirect the grader can read, and the canvas it paints the graded copy on. */
+function equirect2d(): HTMLCanvasElement {
+    const image = (width: number, height: number) => ({ width, height, data: new Uint8ClampedArray(width * height * 4) });
+    const canvas = {
+        width: 4,
+        height: 2,
+        getContext: () => ({
+            getImageData: (_x: number, _y: number, w: number, h: number) => image(w, h),
+            createImageData: image,
+            putImageData: vi.fn(),
+        }),
+    };
+    return canvas as unknown as HTMLCanvasElement;
+}
+
 beforeEach(() => {
+    vi.stubGlobal('document', { createElement: equirect2d });
     fromEquirectangular.mockClear();
     pmremDispose.mockClear();
 });
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe('headingRotationY', () => {
     it('is zero when the image centre already faces east (+X)', () => {
@@ -197,6 +217,51 @@ describe('PanoEnvironment on WebGPU: every object follows the IBL', () => {
         scene.add(new THREE.Mesh(new THREE.BufferGeometry(), mat));
         for (let i = 0; i < 1000; i++) env.setIntensity(i % 2);
         expect(mat.envMapIntensity).toBeCloseTo(0.3, 5);
+        env.dispose();
+    });
+});
+
+describe('sky grade', () => {
+    const GOLDEN = { keep: 0.5, add: [0.8, 0.5, 0.2] as const };
+
+    it('refilters into the texture the materials already hold', () => {
+        const { scene, env } = make();
+        env.setFromEquirect(equirect2d(), 0);
+        const first = producedTarget(0);
+        env.setSkyGrade(GOLDEN);
+        expect(fromEquirectangular).toHaveBeenCalledTimes(2);
+        expect(fromEquirectangular.mock.calls[1]![1]).toBe(first);
+        expect(scene.environment).toBe(first.texture);
+        expect(first.dispose).not.toHaveBeenCalled();
+        env.dispose();
+    });
+
+    it('waits for a pano, and the next ones arrive already graded', () => {
+        const { env } = make();
+        env.setSkyGrade(GOLDEN);
+        expect(fromEquirectangular).not.toHaveBeenCalled();
+        const photo = equirect2d();
+        env.setFromEquirect(photo, 0);
+        env.setFromEquirect(photo, 0);
+        expect(fromEquirectangular).toHaveBeenCalledTimes(2);
+        for (const [texture] of fromEquirectangular.mock.calls) expect(texture.image).not.toBe(photo);
+        env.dispose();
+    });
+
+    it('skips a change too small to see, but clears all the way back to the photo', () => {
+        const { env } = make();
+        const photo = equirect2d();
+        env.setFromEquirect(photo, 0);
+        expect(fromEquirectangular.mock.calls[0]![0].image).toBe(photo);
+
+        env.setSkyGrade(GOLDEN);
+        env.setSkyGrade({ keep: 0.51, add: [0.79, 0.5, 0.2] });
+        expect(fromEquirectangular).toHaveBeenCalledTimes(2);
+
+        env.setSkyGrade({ keep: 0.99, add: [0.01, 0.01, 0.01] });
+        env.setSkyGrade({ keep: 1, add: [0, 0, 0] });
+        expect(fromEquirectangular).toHaveBeenCalledTimes(4);
+        expect(fromEquirectangular.mock.calls[3]![0].image).toBe(photo);
         env.dispose();
     });
 });
