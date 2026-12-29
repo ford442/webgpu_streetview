@@ -8,15 +8,18 @@ import {
     dayIblLevel,
     dialHaloLevel,
     domeGlowLevel,
+    goldenHourFactor,
     headlinerBounceLevel,
     iblIntensityFromNight,
     overcastTint,
+    skyGrade,
     stripGlowLevel,
     sunBaseIntensityFromStrength,
     sunNightFactorFromAltitude,
     sunIntensityUnderWeather,
     sunSideFromBearing,
     sunStrengthFromAltitude,
+    type SkyGrade,
 } from './cabinLightingRamps';
 import { frameNow } from '../../xr/frameClock';
 
@@ -159,11 +162,9 @@ export class CarInteriorLightingManager {
             .copy(CarInteriorLightingManager.SUN_WARM)
             .lerp(CarInteriorLightingManager.SUN_NEUTRAL, strength);
 
-        const sinAlt = Math.sin(altitude);
-        const goldenness = Math.max(0, 1 - Math.abs(sinAlt) / 0.35);
         this.skyClearColor
             .copy(CarInteriorLightingManager.SKY_DAY)
-            .lerp(CarInteriorLightingManager.SKY_GOLDEN, goldenness)
+            .lerp(CarInteriorLightingManager.SKY_GOLDEN, goldenHourFactor(altitude))
             .lerp(CarInteriorLightingManager.SKY_NIGHT, this.sunNightFactor);
         this.hasSkyColors = true;
         this.applySkyColors();
@@ -229,6 +230,15 @@ export class CarInteriorLightingManager {
 
     public getIblIntensity(nightIntensity?: number): number {
         return iblIntensityFromNight(this.getEffectiveNight(nightIntensity), this.dayIbl, this.clinical);
+    }
+
+    /** Colour of the sky in the pano IBL. Until the first sun state the pano is taken at face value. */
+    public getSkyGrade(nightIntensity?: number): SkyGrade {
+        return skyGrade({
+            sunAltitude: this.hasSkyColors ? this.sunAltitude : Math.PI / 2,
+            effectiveNight: this.getEffectiveNight(nightIntensity),
+            rain: this.weatherIntensity,
+        });
     }
 
     /** 0-1 rain intensity; dims the sun and diffuses window light. */

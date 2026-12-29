@@ -104,8 +104,20 @@ describe('createCabinPmrem', () => {
         const pmrem = createCabinPmrem(webgpuRenderer);
         const texture = new THREE.Texture();
         const target = pmrem!.fromEquirectangular(texture);
-        expect(webgpuGenerators[0]?.fromEquirectangular).toHaveBeenCalledWith(texture);
+        expect(webgpuGenerators[0]?.fromEquirectangular).toHaveBeenCalledWith(texture, undefined);
         expect(target.texture).toEqual({ label: 'webgpu-equirect' });
+    });
+
+    it.each([
+        ['WebGL', webglRenderer, webglGenerators],
+        ['WebGPU', webgpuRenderer, webgpuGenerators],
+    ])('refills a given target on %s', async (_name, renderer, generators) => {
+        await preloadWebGPUCabinRenderer();
+        const pmrem = createCabinPmrem(renderer);
+        const target = { texture: new THREE.Texture(), dispose: vi.fn() };
+        const texture = new THREE.Texture();
+        pmrem!.fromEquirectangular(texture, target);
+        expect(generators[0]?.fromEquirectangular).toHaveBeenCalledWith(texture, target);
     });
 
     it('never constructs the WebGPU generator for a WebGL cabin', () => {

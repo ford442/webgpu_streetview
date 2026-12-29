@@ -8,21 +8,25 @@ import {
   DISPLAY_FRAME_GLOW,
   DISPLAY_HOUSING_EMISSIVE,
   HORIZON_IBL_LEVEL,
+  NEUTRAL_SKY_GRADE,
   cabinEmitterTargets,
   cabinFillTargets,
   cabinGlowScale,
+  cabinSunAltitude,
   centerDisplayGlowFromNight,
   dayIblLevel,
   dialHaloLevel,
   domeGlowLevel,
   gaugeDialGlow,
   gaugeNeedleGlow,
+  goldenHourFactor,
   headlightsSpotIntensity,
   iblIntensityFromNight,
   linearLuminance,
   locationPanelGlowFromNight,
   overcastTint,
   overcastTintMix,
+  skyGrade,
   stripGlowLevel,
   sunBaseIntensityFromStrength,
   sunNightFactorFromAltitude,
@@ -576,6 +580,76 @@ describe('sun shafts', () => {
     for (const night of [0, 0.5, 1]) {
       const scale = cabinGlowScale(night, true, 0);
       expect(CLUSTER_RING_GLOW * scale).toBeGreaterThan(DISPLAY_FRAME_GLOW * scale * 1.5);
+    }
+  });
+});
+
+describe('cabin sun altitude', () => {
+  it('leaves a sun above the horizon alone, whatever the night slider says', () => {
+    expect(cabinSunAltitude(0.6, 0)).toBe(0.6);
+    expect(cabinSunAltitude(0.6, 1)).toBe(0.6);
+  });
+
+  it('is as dark as the road, never darker', () => {
+    for (const night of [0, 0.3, 0.6, 1]) {
+      expect(sunNightFactorFromAltitude(cabinSunAltitude(-1.047, night))).toBeCloseTo(night, 6);
+    }
+    // A sun only just down does not become a deeper one because the slider is up.
+    expect(cabinSunAltitude(-0.05, 1)).toBe(-0.05);
+    expect(cabinSunAltitude(-1, 5)).toBe(cabinSunAltitude(-1, 1));
+  });
+});
+
+describe('sky grade', () => {
+  const DAY = 0.785;
+  /** What a grade makes of one linear texel. */
+  const apply = ({ keep, add }: ReturnType<typeof skyGrade>, rgb: readonly [number, number, number]) => {
+    const lum = linearLuminance(rgb);
+    return rgb.map((c, i) => c * keep + lum * add[i]!) as [number, number, number];
+  };
+  const saturation = (rgb: readonly number[]) => (Math.max(...rgb) - Math.min(...rgb)) / Math.max(...rgb);
+  const NOON_BLUE = [0.2, 0.36, 0.72] as const;
+
+  it('leaves the photo untouched on a clear day', () => {
+    expect(skyGrade({ sunAltitude: DAY, effectiveNight: 0, rain: 0 })).toEqual(NEUTRAL_SKY_GRADE);
+  });
+
+  it('turns the pale horizon gold and mutes the deep sky while the sun is low', () => {
+    expect(goldenHourFactor(0)).toBe(1);
+    expect(goldenHourFactor(DAY)).toBe(0);
+    for (const sunAltitude of [0.052, -0.02]) {
+      const golden = skyGrade({ sunAltitude, effectiveNight: 0.1, rain: 0 });
+      const horizon = apply(golden, [0.55, 0.65, 0.8]);
+      expect(horizon[0]).toBeGreaterThan(horizon[2]);
+      expect(saturation(apply(golden, NOON_BLUE))).toBeLessThan(saturation(NOON_BLUE) * 0.5);
+    }
+  });
+
+  it('takes colour out at night but stays cool, and keeps no gold at full night', () => {
+    const night = apply(skyGrade({ sunAltitude: -1, effectiveNight: 1, rain: 0 }), NOON_BLUE);
+    expect(saturation(night)).toBeLessThan(saturation(NOON_BLUE));
+    expect(night[2]).toBeGreaterThan(night[0]);
+    expect(skyGrade({ sunAltitude: 0, effectiveNight: 1, rain: 0 }))
+      .toEqual(skyGrade({ sunAltitude: DAY, effectiveNight: 1, rain: 0 }));
+  });
+
+  it('greys with rain at any hour', () => {
+    for (const [sunAltitude, effectiveNight] of [[DAY, 0], [0.052, 0.1], [-1, 1]] as const) {
+      const dry = saturation(apply(skyGrade({ sunAltitude, effectiveNight, rain: 0 }), NOON_BLUE));
+      const wet = saturation(apply(skyGrade({ sunAltitude, effectiveNight, rain: 1 }), NOON_BLUE));
+      expect(wet).toBeLessThan(dry * 0.7);
+    }
+  });
+
+  it('moves colour, not brightness: the IBL ramp owns the level', () => {
+    for (const sunAltitude of [DAY, 0.2, 0, -0.1, -1]) {
+      for (const effectiveNight of [0, 0.5, 1]) {
+        for (const rain of [0, 0.5, 1]) {
+          const out = apply(skyGrade({ sunAltitude, effectiveNight, rain }), NOON_BLUE);
+          expect(linearLuminance(out) / linearLuminance(NOON_BLUE)).toBeGreaterThan(0.97);
+          expect(linearLuminance(out) / linearLuminance(NOON_BLUE)).toBeLessThan(1.03);
+        }
+      }
     }
   });
 });

@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ControlMode } from '../../hooks/useViewMode';
-import { initCarMode, toggleCarMode, disposeCarMode, updateCarMode, setCarSteering, setCarWipers, setCarSeatOffset, updateCarGauges, setWindowTint, setMirrorStreetViewCanvas, setCarZoomFOV, setCarWeatherAmbient, setCarInteriorEditMode, triggerCarInteriorPress, isCarCenterDisplayHit, cycleCarDisplayPage, setCarWeather, isConvertibleOpen, getCurrentVehicleType, gearHopCount, type CarModeState, type GearPosition, applyVehicleTelemetry, CabinAudio, createCabinRendererAsync, preloadWebGPUCabinRenderer, resolveCabinRendererPreference, detectGPUProfile, createCabinPovSync } from '../../car';
+import { initCarMode, toggleCarMode, disposeCarMode, updateCarMode, setCarSteering, setCarWipers, setCarSeatOffset, updateCarGauges, setWindowTint, setMirrorStreetViewCanvas, setCarWeatherAmbient, setCarInteriorEditMode, triggerCarInteriorPress, isCarCenterDisplayHit, cycleCarDisplayPage, setCarWeather, isConvertibleOpen, getCurrentVehicleType, gearHopCount, type CarModeState, type GearPosition, applyVehicleTelemetry, CabinAudio, createCabinRendererAsync, preloadWebGPUCabinRenderer, resolveCabinRendererPreference, detectGPUProfile, createCabinPovSync } from '../../car';
 import { publishCameraSpeed, frameTailScheduler } from '../../renderer';
 import { VehicleSim, useVehicleTelemetry, vehicleTelemetryStore, type VehicleTelemetry, type CabinEnvironment } from '../../car/eager';
 import { currentSearch } from '../../config/flags';
-import { povStore, usePovEffect, cabinHeadStore, tripStore, liveConditionsStore } from '../../state';
+import { povStore, cabinHeadStore, tripStore, liveConditionsStore } from '../../state';
 import { STEER_HEAD_RECENTER_RATE, dampTowardZero } from '../../config/carSpatialModel';
 import { cancelFrame, frameNow, isXrDriven, requestFrame } from '../../xr/frameClock';
 
@@ -53,6 +53,8 @@ export interface UseCarDashboardBridgeOptions {
 }
 
 export interface UseCarDashboardBridgeResult {
+  /** 0 until a cabin exists, then one higher for every cabin built. Key cabin feeds on it (`CabinFeeds`). */
+  cabinEpoch: number;
   telemetry: VehicleTelemetry;
   steeringInputRef: React.MutableRefObject<number>;
   isDashboardControlAtPoint: (x: number, y: number) => boolean;
@@ -84,6 +86,10 @@ export function useCarDashboardBridge({
   gearRef,
 }: UseCarDashboardBridgeOptions): UseCarDashboardBridgeResult {
   const carModeStateRef = useRef<CarModeState | null>(null);
+  // The cabin arrives after several awaits, and what is sent to it before then is
+  // dropped. Every effect that feeds or draws it has this in its deps, or the
+  // cabin sits undrawn, at the wrong seat, until some setting happens to change.
+  const [cabinEpoch, setCabinEpoch] = useState(0);
 
   const steeringInputRef = useRef(0);
   const carSpeedRef = useRef(0);
@@ -140,6 +146,7 @@ export function useCarDashboardBridge({
         );
         registerCarModeState(carModeStateRef.current);
         toggleCarMode(true);
+        setCabinEpoch((n) => n + 1);
         const audio = new CabinAudio();
         cabinAudioRef.current = audio;
         void audio.start();
@@ -182,7 +189,7 @@ export function useCarDashboardBridge({
       nightIntensity,
       domeLightOn,
     );
-  }, [wipersEnabled, headlightsOn, domeLightOn, nightIntensity]);
+  }, [cabinEpoch, wipersEnabled, headlightsOn, domeLightOn, nightIntensity]);
 
   useEffect(() => {
     setCarWeatherAmbient({
@@ -194,34 +201,35 @@ export function useCarDashboardBridge({
       lightShaftFactor: Math.max(0, sunAltitude / 0.35) * (1 - fogDensity / 150),
       convertibleOpen: isConvertibleOpen(),
     });
-  }, [rainIntensity, wind, fogDensity, snowIntensity, sunAltitude, isRoofOpen]);
+  }, [cabinEpoch, rainIntensity, wind, fogDensity, snowIntensity, sunAltitude, isRoofOpen]);
 
   useEffect(() => {
     setCarInteriorEditMode(controlMode === 'UI_INTERACT');
-  }, [controlMode]);
+  }, [cabinEpoch, controlMode]);
 
   useEffect(() => {
     setCarWeather(rainIntensity / 100);
-  }, [rainIntensity]);
+  }, [cabinEpoch, rainIntensity]);
 
   useEffect(() => {
     cabinWeatherRef.current = { rainIntensity, wind, wipersEnabled };
   }, [rainIntensity, wind, wipersEnabled]);
 
+  // Not keyed on cabinEpoch: the vanity mirror copies this live Maps canvas every
+  // few frames and does not check `holdActive`, so feeding it here would upload
+  // the canvas in the middle of a hop.
   useEffect(() => {
     setMirrorStreetViewCanvas(canvas);
     return () => setMirrorStreetViewCanvas(null);
   }, [canvas]);
 
-  usePovEffect((p) => p.zoom, setCarZoomFOV);
-
   useEffect(() => {
     setWindowTint(windowTint);
-  }, [windowTint]);
+  }, [cabinEpoch, windowTint]);
 
   useEffect(() => {
     setCarSeatOffset(seatDistance);
-  }, [seatDistance]);
+  }, [cabinEpoch, seatDistance]);
 
   useEffect(() => {
     if (!carModeStateRef.current) return;
@@ -303,7 +311,7 @@ export function useCarDashboardBridge({
       active = false;
       cancelFrame(rafId);
     };
-  }, [nightIntensity, headlightsOn, domeLightOn, controlMode, isRoofOpen, gearRef]);
+  }, [cabinEpoch, nightIntensity, headlightsOn, domeLightOn, controlMode, isRoofOpen, gearRef]);
 
   // A UI_INTERACT click on the centre display is handled by `handleDisplayClick`;
   // it must not also grab the pointer.
@@ -338,6 +346,7 @@ export function useCarDashboardBridge({
   }, []);
 
   return {
+    cabinEpoch,
     telemetry,
     steeringInputRef,
     isDashboardControlAtPoint,

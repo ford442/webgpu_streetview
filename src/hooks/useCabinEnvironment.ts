@@ -1,17 +1,19 @@
 import { useEffect } from 'react';
-import SunCalc from 'suncalc';
-import { setCarPanoEnvironment, setCarSunPosition } from '../car';
+import { cabinSunAltitude, setCarPanoEnvironment, setCarSunPosition } from '../car';
 import { fetchPanoEquirect } from '../services/maps/panoEquirect';
+import { useLightingSettings } from './useEnvironmentSettings';
 
 /**
- * Lights the car cabin consistently with the surrounding panorama and the
- * real sun at the pano's location:
+ * Lights the car cabin with the surrounding panorama and the sun the road is lit by:
  *  - On each pano hop, fetches a low-res equirect of the panorama and hands
  *    it to the car interior, which PMREM-filters it into `scene.environment`
  *    (cached per pano id; failures keep the previous environment).
- *  - Aims the cabin's sun DirectionalLight via SunCalc for the current
- *    coordinates, refreshed on every hop and once a minute so day/night and
- *    golden-hour tinting track the real sky.
+ *  - Aims the cabin's sun at the app's one sun (`useLightingSettings`): the real
+ *    one at the pano while Auto is on, the preset's or the look's otherwise. The
+ *    cabin once ran its own clock here, so Day over a city where it was really
+ *    night left a dark cabin beside a daylit road, and no golden hour reached it.
+ *
+ * Mount it once the cabin exists (`CabinFeeds`): a feed sent before that is lost.
  */
 export function useCabinEnvironment(
   panorama: google.maps.StreetViewPanorama | null,
@@ -33,18 +35,8 @@ export function useCabinEnvironment(
     return () => { cancelled = true; };
   }, [panorama, position]);
 
-  // Real sun azimuth/altitude for the pano's coordinates.
+  const { sunAzimuth, sunAltitude, nightIntensity } = useLightingSettings();
   useEffect(() => {
-    const update = () => {
-      const pos = position ?? panorama?.getPosition() ?? null;
-      if (!pos) return;
-      const sun = SunCalc.getPosition(new Date(), pos.lat(), pos.lng());
-      setCarSunPosition(sun.azimuth, sun.altitude);
-    };
-    update();
-    // Sun moves ~0.25°/min — once a minute is imperceptible but keeps
-    // sunrise/sunset transitions live during long sessions.
-    const id = setInterval(update, 60_000);
-    return () => clearInterval(id);
-  }, [panorama, position]);
+    setCarSunPosition(sunAzimuth, cabinSunAltitude(sunAltitude, nightIntensity));
+  }, [sunAzimuth, sunAltitude, nightIntensity]);
 }
