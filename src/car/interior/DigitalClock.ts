@@ -2,17 +2,17 @@ import * as THREE from 'three';
 import type { PanoLocationInfo } from '../../services/maps/panoLocation';
 import { CONTENT_MAP_EMISSIVE, SCREEN_ROUGHNESS } from './cabinLightingRamps';
 import { DASH_CLOCK } from './centerStackLayout';
-import { getZonedClock } from '../../services/geo/localTime';
+import { getZoneAbbreviation, getZonedClock } from '../../services/geo/localTime';
 import { preloadTimeZoneLookup, resolveTimeZone } from '../../services/geo/panoTimeZone';
 
 /**
  * DigitalClock
  *
  * The dash clock: a CanvasTexture plane showing the *panorama's* local time as
- * HH:MM:SS. The zone comes from the pano's lat/lng via an offline lookup
+ * HH:MM:SS over its zone's abbreviation (PST, CET, GMT+9). The zone comes from the pano's lat/lng via an offline lookup
  * (`panoTimeZone`), so it is DST-correct and costs no Maps API calls. While the
  * zone is unknown (no coordinates, lookup still loading, lookup failed) it shows
- * the viewer's system time, as it did before panorama zones existed.
+ * the viewer's system time and zone, as it did before panorama zones existed.
  *
  * This is the single owner of clock formatting and drawing. It has no timer:
  * `CarInterior.update()` calls `update()` every frame, which is a single integer
@@ -124,17 +124,18 @@ export class DigitalClock {
     this.dirty = false;
 
     const { hh, mm, ss } = getZonedClock(nowMs, this.timeZone);
-    const key = `${hh}:${mm}:${ss}`;
+    const zone = getZoneAbbreviation(nowMs, this.timeZone);
+    const key = `${hh}:${mm}:${ss} ${zone}`;
     if (key === this.renderedKey) return;
     this.renderedKey = key;
 
     // Blinking separators, as before; free because the key already changes each second.
     const sep = Number(ss) % 2 === 0 ? ':' : ' ';
-    this.draw(`${hh}${sep}${mm}${sep}${ss}`);
+    this.draw(`${hh}${sep}${mm}${sep}${ss}`, zone);
     this.texture.needsUpdate = true;
   }
 
-  private draw(text: string): void {
+  private draw(text: string, zone: string): void {
     const ctx = this.ctx;
     const W = this.canvas.width;
     const H = this.canvas.height;
@@ -159,17 +160,21 @@ export class DigitalClock {
     ctx.fillStyle = bevel;
     ctx.fillRect(6, 6, W - 12, H - 12);
 
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = this.accent;
+    ctx.font = '700 18px "Courier New", "Consolas", monospace';
+    ctx.fillText(zone, W / 2, 62);
+
     ctx.shadowColor = this.accent;
     ctx.shadowBlur = 14;
     ctx.fillStyle = this.accent;
     // 8 monospace glyphs at 40px ≈ 192px: clears the 5-9px bezel on a 256px canvas.
     ctx.font = '700 40px "Courier New", "Consolas", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, W / 2 + 0.5, H / 2 + 1.5);
+    ctx.fillText(text, W / 2 + 0.5, 34.5);
 
     ctx.shadowBlur = 0;
-    ctx.fillText(text, W / 2, H / 2 + 1);
+    ctx.fillText(text, W / 2, 34);
 
     ctx.strokeStyle = '#2a2a38';
     ctx.lineWidth = 3;

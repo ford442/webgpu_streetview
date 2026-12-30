@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import type { PanoLocationInfo } from '../../services/maps/panoLocation';
 import { resolveTimeZone } from '../../services/geo/panoTimeZone';
+import { getZoneAbbreviation } from '../../services/geo/localTime';
 import { DigitalClock } from './DigitalClock';
 
 // Real lookup by default; individual tests swap in deferred promises.
@@ -45,8 +46,9 @@ function stubCanvas(): void {
   vi.spyOn(HTMLCanvasElement.prototype, 'getContext' as never).mockReturnValue(ctx as never);
 }
 
-/** Each draw paints the string twice (glow pass + crisp pass). */
-const draws = (): number => fillText.mock.calls.length / 2;
+/** Each draw paints the zone label once, then the time twice (glow pass + crisp pass). */
+const draws = (): number => fillText.mock.calls.length / 3;
+const lastZone = (): string => String(fillText.mock.calls.at(-3)![0]);
 const lastText = (): string => String(fillText.mock.calls.at(-1)![0]);
 /** Time digits with the blinking separators normalised to ':'. */
 const lastTime = (): string => lastText().replace(/ /g, ':');
@@ -122,6 +124,42 @@ describe('DigitalClock', () => {
       const d = new Date(ms);
       const p = (n: number) => String(n).padStart(2, '0');
       expect(lastTime()).toBe(`${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`);
+    });
+  });
+
+  describe('names the zone under the time', () => {
+    it('follows the panorama across a zone boundary (California → New York)', async () => {
+      const clock = makeClock();
+      clock.setLocation(info(37.86926, -122.254811));
+      await settle();
+      clock.update(WINTER_NOON_UTC);
+      expect([lastTime(), lastZone()]).toEqual(['04:00:00', 'PST']);
+
+      clock.setLocation(info(40.758, -73.9855));
+      await settle();
+      clock.update(WINTER_NOON_UTC);
+      expect([lastTime(), lastZone()]).toEqual(['07:00:00', 'EST']);
+    });
+
+    it('repaints when only the zone name differs', () => {
+      const clock = makeClock();
+      clock.setTimeZone('America/Los_Angeles');
+      clock.update(WINTER_NOON_UTC);
+      const d0 = draws();
+      clock.setTimeZone('Pacific/Pitcairn'); // the same wall clock in January, but not PST
+      clock.update(WINTER_NOON_UTC);
+      expect(draws()).toBe(d0 + 1);
+      expect([lastTime(), lastZone()]).toEqual(['04:00:00', 'GMT-8']);
+    });
+
+    it('a failed lookup shows the viewer’s own time and zone', async () => {
+      vi.mocked(resolveTimeZone).mockResolvedValueOnce(null);
+      const clock = makeClock();
+      clock.setLocation(info(35.6762, 139.6503));
+      await settle();
+      clock.update(WINTER_NOON_UTC);
+      expect(lastZone()).toBe(getZoneAbbreviation(WINTER_NOON_UTC, null));
+      expect(lastZone()).not.toBe('');
     });
   });
 
