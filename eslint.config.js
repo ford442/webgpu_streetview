@@ -54,6 +54,8 @@ export default tseslint.config(
             'build/**', 'node_modules/**', 'dist/**', 'coverage/**',
             'playwright-report/**', 'test-results/**', 'blob-report/**',
             'cpp/**', 'public/**', 'docs/**',
+            // The Deploy workflow caches the Emscripten SDK inside the checkout (actions-cache-folder).
+            'emsdk-cache-*/**',
         ],
     },
     {
