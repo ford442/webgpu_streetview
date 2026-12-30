@@ -147,7 +147,10 @@ request per planned trip (and one per guest in a shared session).
 
 **Not Google, not billed, but with usage policies**: Open-Meteo live conditions
 (opt-in, ≤ 1 request / 10 min while within 25 km, CC BY 4.0 attribution shown,
-free tier is non-commercial), the dash elevation readout (car mode only,
+free tier is non-commercial), the dash weather readout
+(car mode only, `views/car/useCabinWeather.ts`, ≤ 1 request / 10 min within
+5 km and never two in 15 s, none while live conditions are on), the dash
+elevation readout (car mode only,
 `services/geo/elevation.ts`, same provider, one request per ~110 m cell a
 session, quiet for a minute after a failure) and Radio Browser station lookups (> 50 km moved).
 

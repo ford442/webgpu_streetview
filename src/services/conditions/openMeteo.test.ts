@@ -1,4 +1,4 @@
-import { CONDITIONS_REFRESH_MS, buildOpenMeteoUrl, describeConditions, mapConditionsToWeather, parseOpenMeteoCurrent, shouldFetchConditions } from './openMeteo';
+import { CONDITIONS_REFRESH_MS, DASH_CONDITIONS_POLICY, buildOpenMeteoUrl, describeConditions, formatDashConditions, mapConditionsToWeather, parseOpenMeteoCurrent, shouldFetchConditions } from './openMeteo';
 import { type LiveConditions } from '../../types/conditions';
 
 const base: LiveConditions = {
@@ -43,10 +43,25 @@ describe('Open-Meteo conditions', () => {
     expect(describeConditions({ ...base, weatherCode: 63 })).toBe('Rain, 9°C');
     expect(describeConditions({ ...base, weatherCode: 96, temperatureC: null })).toBe('Thunderstorm');
   });
+
+  it('formats the dash readout, temperature first', () => {
+    expect(formatDashConditions({ ...base, weatherCode: 63, temperatureC: 12.4 })).toBe('12°C · Rain');
+    expect(formatDashConditions({ ...base, weatherCode: 71, temperatureC: -0.3 })).toBe('0°C · Snow');
+    expect(formatDashConditions({ ...base, weatherCode: 45, temperatureC: null })).toBe('Fog');
+  });
 });
 
 describe('request policy', () => {
   const here = { lat: 56.68, lng: -5.1 };
+  it('follows the car sooner for the dash, but never twice in 15 s', () => {
+    const last = { ...here, at: 0 };
+    const nextTown = { lat: 56.74, lng: -5.1 }; // ~6.7 km
+    expect(shouldFetchConditions(last, nextTown, 14_999, DASH_CONDITIONS_POLICY)).toBe(false);
+    expect(shouldFetchConditions(last, nextTown, 15_000, DASH_CONDITIONS_POLICY)).toBe(true);
+    expect(shouldFetchConditions(last, { lat: 56.7, lng: -5.1 }, 60_000, DASH_CONDITIONS_POLICY)).toBe(false);
+    expect(shouldFetchConditions(last, nextTown, 60_000)).toBe(false); // the weather effects stay put
+  });
+
   it('fetches once, then at most every 10 minutes while nearby', () => {
     expect(shouldFetchConditions(null, here, 0)).toBe(true);
     const last = { ...here, at: 0 };

@@ -84,6 +84,7 @@ export interface CarInteriorAssemblyHost {
     locationPanel: LocationPanel | null;
     lastLocationInfo: import('../../services/maps/panoLocation').PanoLocationInfo | null;
     lastElevation: string;
+    lastWeather: string;
     lastCompassHeading: number;
     lastRouteGuidance: import('../../services/routing/guidanceFormat').RouteGuidance | null;
     lastMediaInfo: { name: string; tags: string; playing: boolean };
@@ -257,6 +258,7 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
         cabin.add(host.centerDisplay.group);
         host.centerDisplay.setLocation(host.lastLocationInfo);
         host.centerDisplay.setElevation(host.lastElevation);
+        host.centerDisplay.setWeather(host.lastWeather);
         host.centerDisplay.setHeading(host.lastCompassHeading);
         host.centerDisplay.setRouteGuidance(host.lastRouteGuidance);
         host.centerDisplay.setMedia(host.lastMediaInfo.name, host.lastMediaInfo.tags, host.lastMediaInfo.playing);

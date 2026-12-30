@@ -44,6 +44,7 @@ export class CenterDisplay {
     private page: DisplayPage = 'nav';
     private info: PanoLocationInfo | null = null;
     private elevation = '';
+    private weather = '';
     private headingDeg = 0;
     private mediaName = '';
     private mediaTags = '';
@@ -146,6 +147,11 @@ export class CenterDisplay {
         this.elevation = text;
     }
 
+    /** "12°C · Rain", in the header of every page; '' hides it. */
+    setWeather(text: string): void {
+        this.weather = text;
+    }
+
     setHeading(heading: number): void {
         this.headingDeg = ((heading % 360) + 360) % 360;
     }
@@ -219,6 +225,10 @@ export class CenterDisplay {
     // -------------------------------------------------------------- painting
 
     private contentKey(): string {
+        return `${this.weather}|${this.pageKey()}`;
+    }
+
+    private pageKey(): string {
         switch (this.page) {
             case 'nav':
                 if (this.guidance) {
@@ -324,6 +334,7 @@ export class CenterDisplay {
         ctx.textAlign = 'left';
         ctx.textBaseline = 'alphabetic';
         ctx.fillText(title, 28, 42);
+        if (this.weather) this.glowText(this.weather, CenterDisplay.W - 28, 42, 20, 'right');
         ctx.strokeStyle = this.accentRgba(0.5);
         ctx.lineWidth = 2;
         ctx.beginPath();

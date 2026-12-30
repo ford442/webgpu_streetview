@@ -11,6 +11,8 @@
  * Request policy: one request per 10 minutes while the car stays within 25 km
  * of the last fetch (a road trip at cruise pace never leaves that radius in
  * 10 minutes); a jump of more than 25 km refetches, at most once a minute.
+ * The dash readout (`views/car/useCabinWeather.ts`, car mode only) uses
+ * `DASH_CONDITIONS_POLICY` and asks nothing while live conditions are on.
  */
 
 import { haversineMeters } from '../../wasm/navigation';
@@ -19,8 +21,21 @@ import type { LiveConditions, WeatherTarget } from '../../types/conditions';
 const OPEN_METEO_ENDPOINT = 'https://api.open-meteo.com/v1/forecast';
 
 export const CONDITIONS_REFRESH_MS = 10 * 60 * 1000;
-const CONDITIONS_REFETCH_DISTANCE_M = 25_000;
-const CONDITIONS_MIN_SPACING_MS = 60 * 1000;
+
+interface ConditionsPolicy {
+  /** Moving further than this from the last fetch asks again before the refresh time. */
+  refetchDistanceM: number;
+  /** Never two requests closer together than this. */
+  minSpacingMs: number;
+}
+
+/** The weather effects: a new sky per region is enough. */
+const LIVE_CONDITIONS_POLICY: ConditionsPolicy = { refetchDistanceM: 25_000, minSpacingMs: 60 * 1000 };
+/**
+ * The dash readout names the place you are looking at, so it follows sooner.
+ * Closer than this the forecast models give the same answer.
+ */
+export const DASH_CONDITIONS_POLICY: ConditionsPolicy = { refetchDistanceM: 5_000, minSpacingMs: 15 * 1000 };
 
 export function buildOpenMeteoUrl(lat: number, lng: number): string {
   const current = [
@@ -68,13 +83,14 @@ export function shouldFetchConditions(
   last: { lat: number; lng: number; at: number } | null,
   pos: { lat: number; lng: number },
   now: number,
+  policy: ConditionsPolicy = LIVE_CONDITIONS_POLICY,
 ): boolean {
   if (!last) return true;
   const elapsed = now - last.at;
   if (elapsed >= CONDITIONS_REFRESH_MS) return true;
-  if (elapsed < CONDITIONS_MIN_SPACING_MS) return false;
+  if (elapsed < policy.minSpacingMs) return false;
   const moved = haversineMeters(last.lat, last.lng, pos.lat, pos.lng);
-  return moved > CONDITIONS_REFETCH_DISTANCE_M;
+  return moved > policy.refetchDistanceM;
 }
 
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
@@ -132,10 +148,9 @@ export function mapConditionsToWeather(c: LiveConditions): WeatherTarget {
   };
 }
 
-/** Short human summary for the weather panel. */
-export function describeConditions(c: LiveConditions): string {
-  const code = c.weatherCode;
-  const sky = code === 0 ? 'Clear'
+/** A word or two for a WMO code. */
+function describeSky(code: number): string {
+  return code === 0 ? 'Clear'
     : code <= 2 ? 'Partly cloudy'
     : code === 3 ? 'Overcast'
     : code === 45 || code === 48 ? 'Fog'
@@ -145,6 +160,18 @@ export function describeConditions(c: LiveConditions): string {
     : code <= 82 ? 'Rain showers'
     : code <= 86 ? 'Snow showers'
     : 'Thunderstorm';
+}
+
+/** Dash readout, temperature first: "12°C · Rain". */
+export function formatDashConditions(c: LiveConditions): string {
+  const sky = describeSky(c.weatherCode);
+  // `+ 0` turns the -0 that Math.round gives for -0.4 into 0.
+  return c.temperatureC === null ? sky : `${Math.round(c.temperatureC) + 0}°C · ${sky}`;
+}
+
+/** Short human summary for the weather panel. */
+export function describeConditions(c: LiveConditions): string {
+  const sky = describeSky(c.weatherCode);
   const temp = c.temperatureC === null ? '' : `, ${Math.round(c.temperatureC)}°C`;
   return `${sky}${temp}`;
 }
