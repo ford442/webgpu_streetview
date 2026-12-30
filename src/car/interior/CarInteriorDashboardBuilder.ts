@@ -7,6 +7,7 @@ import {
     CLUSTER_RING_GLOW,
     CLUSTER_WELL_EMISSIVE,
     CONTENT_MAP_EMISSIVE,
+    DASH_EDGE_GLOW,
     DISPLAY_HOUSING_EMISSIVE,
     LEGEND_EMISSIVE,
     LEGEND_GLOW,
@@ -19,6 +20,7 @@ import {
     CENTER_DISPLAY,
     CENTER_DISPLAY_BORDER,
     CLIMATE_KNOBS,
+    DASH_EDGE,
     DASH_VENTS,
     HAZARD_BUTTON,
     LOCATION_PANEL,
@@ -26,7 +28,7 @@ import {
     START_BUTTON,
     VENT_BORDER,
 } from './centerStackLayout';
-import { createCabinGlowSprite, ringGlowSize, type CabinGlowSprite } from './CabinEmitterGlow';
+import { createCabinEdgeWash, createCabinGlowSprite, ringGlowSize, type CabinGlowSprite } from './CabinEmitterGlow';
 import { paintButtonLegends, setButtonLegendUv } from './buttonLegends';
 
 /** Main dash block extents, car-body space (metres). */
@@ -53,6 +55,9 @@ export function dashClusterNotch(layout: ReturnType<typeof resolveGaugeLayout>):
         top: Math.min(DASH.top - 0.08, top),
     };
 }
+
+/** How far down the dash face the edge light reaches, metres. Ends above the cluster notch. */
+const DASH_EDGE_WASH = 0.075;
 
 const CLUSTER_WELL_DEPTH = 0.04;
 /**
@@ -176,15 +181,8 @@ export class CarInteriorDashboardBuilder {
                 this.interiorGroup.add(frame);
             }
 
-            const stripMat = createAccentMaterial(this.vehicleConfig, 0.25);
-            const trim = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.008, 0.012), stripMat);
-            trim.position.set(0, 1.005, -0.86);
-            this.interiorGroup.add(trim);
-
-            const lowerStripMat = createAccentMaterial(this.vehicleConfig, 0.12);
-            const lowerTrim = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.006, 0.01), lowerStripMat);
-            lowerTrim.position.set(0, 0.625, -0.99);
-            this.interiorGroup.add(lowerTrim);
+            // The Cortianics has its own ambient strip (`CarInteriorVariantBuilder`).
+            if (this.vehicleConfig.type !== 'cortianics') glowSprites.push(this.buildEdgeLight());
 
             // The rings, their halo and the HUD's --ambient-glow (theme.ts) are one
             // light, so one colour: Cortianics has gold trim and a red cluster.
@@ -223,6 +221,32 @@ export class CarInteriorDashboardBuilder {
         }
 
         return { instrumentClusterMat: clusterMat, centerDisplayMat: displayMat, glowSprites };
+    }
+
+    /**
+     * Light line along the lip of the dash roll and the wash it throws on the face
+     * below. It has to sit on the lip: this strip was once at z -0.86, inside the
+     * roll, with a second one inside the dash block, and neither was ever seen.
+     */
+    private buildEdgeLight(): CabinGlowSprite {
+        const color = vehicleGlowColor(this.vehicleConfig);
+        const edge = new THREE.Mesh(
+            new THREE.BoxGeometry(DASH_EDGE.w, DASH_EDGE.h, DASH_EDGE.d),
+            createAccentMaterial({ ...this.vehicleConfig, accentColor: color }, DASH_EDGE_GLOW),
+        );
+        edge.name = 'dashEdgeLight';
+        edge.position.set(0, DASH_EDGE.y, DASH_EDGE.z);
+        this.interiorGroup.add(edge);
+
+        const wash = createCabinEdgeWash({
+            color: parseInt(color.replace('#', '0x')),
+            width: DASH_EDGE.w,
+            height: DASH_EDGE_WASH,
+        });
+        // On the face itself, so the screens, vents and clock standing on it cover it.
+        wash.mesh.position.set(0, DASH.top - DASH_EDGE_WASH / 2, DASH.face + 0.001);
+        this.interiorGroup.add(wash.mesh);
+        return wash;
     }
 
     /** Flat frame with rounded corners and a chamfered edge, opening in the middle. */

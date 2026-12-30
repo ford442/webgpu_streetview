@@ -28,6 +28,8 @@ import {
   overcastTintMix,
   skyGrade,
   stripGlowLevel,
+  edgeWashLevel,
+  DASH_EDGE_GLOW,
   sunBaseIntensityFromStrength,
   sunNightFactorFromAltitude,
   sunSideFromBearing,
@@ -207,9 +209,21 @@ describe('cabinLightingRamps', () => {
     expect(emit.cluster).toBeLessThan(0.3);
     expect(emit.centerDisplay).toBeGreaterThan(0.15);
     expect(emit.domeFixture).toBe(0);
-    for (const halo of [dialHaloLevel, stripGlowLevel]) {
+    for (const halo of [dialHaloLevel, stripGlowLevel, edgeWashLevel]) {
       expect(halo({ effectiveNight: 0, rain: 0, headlightsOn: true, domeLightOn: false })).toBe(0);
     }
+  });
+
+  it('the dash edge light comes up with the night, under the gauge rings', () => {
+    const wash = (effectiveNight: number, headlightsOn = false) =>
+      edgeWashLevel({ effectiveNight, rain: 0, headlightsOn, domeLightOn: false });
+    expect(wash(0.5)).toBeGreaterThan(wash(0));
+    expect(wash(1)).toBeGreaterThan(wash(0.5));
+    expect(wash(1, true)).toBeGreaterThan(wash(1));
+    // `setCabinGlowLevel` hides a glow at 0.02 and below.
+    expect(wash(1)).toBeGreaterThan(0.02);
+    expect(wash(1, true)).toBeLessThan(dialHaloLevel({ effectiveNight: 1, rain: 0, headlightsOn: true, domeLightOn: false }));
+    expect(DASH_EDGE_GLOW).toBeLessThan(DISPLAY_FRAME_GLOW);
   });
 
   it('rain dims direct fill and adds bounce instead of ambient', () => {

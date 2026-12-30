@@ -147,6 +147,9 @@ export const SCREEN_ROUGHNESS = 0.7;
 export const CLUSTER_RING_GLOW = 0.36;
 export const DISPLAY_FRAME_GLOW = 0.22;
 
+/** Registry base of the light line along the dash roll: 1.9 m long, so well under the rings. */
+export const DASH_EDGE_GLOW = 0.14;
+
 /**
  * Linear albedo scale for lacquered accent trim (dash strips, gauge bezel
  * rings, display frame, shifter knob, stalk tips). The accent is a *light*:
@@ -483,6 +486,12 @@ export function cabinEmitterTargets(input: CabinRampInput): CabinEmitterTargets 
 export function dialHaloLevel(input: CabinRampInput): number {
   const night = Math.max(0, Math.min(1, input.effectiveNight));
   return night * 0.12 + (input.headlightsOn ? night * 0.02 : 0);
+}
+
+/** Wash the edge light throws on the dash face under the roll. Night only: the sun swamps it. */
+export function edgeWashLevel(input: CabinRampInput): number {
+  const night = Math.max(0, Math.min(1, input.effectiveNight));
+  return night * 0.07 + (input.headlightsOn ? night * 0.01 : 0);
 }
 
 /** Halo along the Cortianics ambient strip: a faint lift on the dash behind it. */
