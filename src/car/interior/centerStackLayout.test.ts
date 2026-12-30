@@ -29,6 +29,7 @@ import {
     CONVERTIBLE_POD,
     CORTIANICS_STRIP,
     DASH_CLOCK,
+    DASH_EDGE,
     DASH_VENTS,
     HAZARD_BUTTON,
     LOCATION_PANEL,
@@ -236,7 +237,9 @@ describe('dash controls', () => {
             if (mat?.name === 'gaugeRing') rings.push(mat);
         });
         expect(rings).toHaveLength(2);
-        expect(glowSprites.map((g) => g.kind)).toEqual(['dial', 'dial']);
+        expect(glowSprites.map((g) => g.kind)).toEqual(
+            config.type === 'cortianics' ? ['dial', 'dial'] : ['edge', 'dial', 'dial'],
+        );
         for (const ring of rings) expect(ring.emissive.getHex()).toBe(glow);
         for (const halo of glowSprites) expect(halo.baseColor.getHex()).toBe(glow);
     });
@@ -308,6 +311,32 @@ describe('dash screens from the driver\'s seat', () => {
                 }
             }
         }
+    });
+
+    it.each(VEHICLE_LIST.map((v) => [v.type, v] as const))('%s: the driver sees the dash light line', (type, config) => {
+        const { cabin } = buildDash(config);
+        const ownStrip = type === 'cortianics';
+        const line = cabin.getObjectByName(ownStrip ? 'CortianicsAmbientStrip' : 'dashEdgeLight')!;
+        const rect = ownStrip ? CORTIANICS_STRIP : { x: 0, ...DASH_EDGE };
+        const front = new THREE.Box3().setFromObject(line).max.z;
+        const eye = new THREE.Vector3(
+            config.cameraPosition.x,
+            config.cameraPosition.y,
+            config.cameraPosition.z + config.defaultSeatOffset,
+        );
+        const solids: THREE.Object3D[] = [];
+        cabin.traverseVisible((o) => { if (o instanceof THREE.Mesh) solids.push(o); });
+        for (const u of [-0.48, -0.25, 0, 0.25, 0.48]) {
+            const target = new THREE.Vector3(rect.x + u * rect.w, rect.y, front);
+            const hit = new THREE.Raycaster(eye, target.sub(eye).normalize()).intersectObjects(solids, false)[0]?.object;
+            expect(hit, `at ${u}: hidden by ${hit?.name || hit?.type}`).toBe(line);
+        }
+    });
+
+    it('the convertible\'s painted stripe does not share the dash face\'s plane', () => {
+        const { cabin } = buildDash(VEHICLES.convertible);
+        const stripe = new THREE.Box3().setFromObject(cabin.getObjectByName('sportDashTrim')!);
+        expect(stripe.max.z - DASH.face).toBeGreaterThan(0.001);
     });
 
     it('the location panel is opaque', () => {

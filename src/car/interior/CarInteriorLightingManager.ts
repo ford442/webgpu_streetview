@@ -8,6 +8,7 @@ import {
     dayIblLevel,
     dialHaloLevel,
     domeGlowLevel,
+    edgeWashLevel,
     goldenHourFactor,
     headlinerBounceLevel,
     iblIntensityFromNight,
@@ -353,6 +354,7 @@ export class CarInteriorLightingManager {
         const haloLevels = {
             dial: dialHaloLevel(rampIn),
             strip: stripGlowLevel(rampIn),
+            edge: edgeWashLevel(rampIn),
             dome: domeGlowLevel(rampIn),
         };
         for (const glow of this.emitterGlows) {

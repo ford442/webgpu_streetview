@@ -70,6 +70,12 @@ export const BUTTON_BANK = {
  */
 export const ROLL_MOUNT_BOTTOM = 1.005;
 
+/**
+ * Light line on the lip of the dash roll (radius 0.15 about y 1.0, z -0.85), its
+ * foremost edge: clear of everything on the face below and under `ROLL_MOUNT_BOTTOM`.
+ */
+export const DASH_EDGE = { y: 0.999, z: -0.7, w: 1.88, h: 0.004, d: 0.006 } as const;
+
 /** Convertible's triple gauge pod: takes the place of the passenger vents. */
 export const CONVERTIBLE_POD: DashRect = { x: 0.75, y: 0.98, w: 0.4, h: 0.15 };
 

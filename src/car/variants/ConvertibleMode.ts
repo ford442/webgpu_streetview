@@ -122,7 +122,8 @@ export class SportDashboard {
 
   private buildSportDashboard(): void {
     const sportMat = new THREE.MeshStandardMaterial({
-      color: 0x8b0000, // Dark red accent
+      // Oxblood paint. At 0x8b0000 it was a neon line in daylight; the light is `DASH_EDGE`.
+      color: 0x4a100a,
       roughness: 0.6,
       metalness: 0.2,
     });
@@ -136,7 +137,9 @@ export class SportDashboard {
     // Sport trim on dashboard
     const trimGeo = new THREE.BoxGeometry(1.8, 0.02, 0.3);
     const trim = new THREE.Mesh(trimGeo, sportMat);
-    trim.position.set(0, 0.82, -0.9);
+    trim.name = 'sportDashTrim';
+    // 2 mm proud of the dash face (z -0.75); flush with it, the two z-fought and the line broke up.
+    trim.position.set(0, 0.82, -0.898);
     this.sportElements.add(trim);
 
     // Carbon cap on the centre console (its top is y 0.725, z -0.1…0.7). It was
@@ -159,9 +162,9 @@ export class SportDashboard {
     // Individual gauges in pod
     const gaugeGeo = new THREE.CircleGeometry(0.04, 16);
     const gaugeMat = new THREE.MeshStandardMaterial({
-      color: 0x000000,
-      emissive: 0x330000,
-      emissiveIntensity: 0.3,
+      // Dark glass: blank faces have nothing to light, and a fixed red glow showed by day too.
+      color: 0x08080a,
+      roughness: 0.3,
     });
 
     for (let i = 0; i < 3; i++) {

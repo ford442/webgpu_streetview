@@ -7,11 +7,12 @@ import {
 import { getCabinMaterialBackend } from './cabinMaterialBackend';
 import { getCabinTslApi } from './cabinTslRegistry';
 
-export type CabinGlowKind = 'dial' | 'strip' | 'dome';
+export type CabinGlowKind = 'dial' | 'strip' | 'edge' | 'dome';
 
 const GLOW_MESH_NAMES: Record<CabinGlowKind, string> = {
   dial: 'cabinDialGlow',
   strip: 'cabinStripGlow',
+  edge: 'cabinEdgeWash',
   dome: 'cabinDomeGlow',
 };
 
@@ -86,12 +87,12 @@ function radialAlphaTexture(reach: number, ringRadius: number): THREE.CanvasText
   return tex;
 }
 
-function additiveBasic(color: THREE.Color, reach: number, ringRadius: number): THREE.MeshBasicMaterial {
+function additiveBasic(color: THREE.Color, alphaMap: THREE.Texture | null): THREE.MeshBasicMaterial {
   return new THREE.MeshBasicMaterial({
     color,
     transparent: true,
     opacity: 0,
-    alphaMap: radialAlphaTexture(reach, ringRadius),
+    alphaMap,
     depthWrite: false,
     depthTest: true,
     blending: THREE.AdditiveBlending,
@@ -149,13 +150,49 @@ export function createCabinGlowSprite(opts: {
     material = shader.material;
     uniforms = shader.uniforms;
   } else {
-    material = additiveBasic(color, opts.width / 2, ringRadius);
+    material = additiveBasic(color, radialAlphaTexture(opts.width / 2, ringRadius));
   }
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(opts.width, opts.height), material);
   mesh.name = GLOW_MESH_NAMES[opts.kind];
   mesh.renderOrder = 2;
   mesh.frustumCulled = false;
   return { mesh, kind: opts.kind, uniforms, baseColor: color };
+}
+
+/** Vertical falloff for `createCabinEdgeWash`: brightest at the top edge. Null without a 2D canvas. */
+function edgeAlphaTexture(): THREE.CanvasTexture | null {
+  if (typeof document === 'undefined') return null;
+  const canvas = document.createElement('canvas');
+  canvas.width = 4;
+  canvas.height = 64;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return null;
+  const grad = ctx.createLinearGradient(0, 0, 0, canvas.height);
+  for (let i = 0; i <= 12; i++) {
+    const v = Math.round(255 * haloProfile(i / 12, 1));
+    grad.addColorStop(i / 12, `rgb(${v}, ${v}, ${v})`);
+  }
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.NoColorSpace;
+  return tex;
+}
+
+/**
+ * Additive wash below a long light line: even along its length, gone at the
+ * bottom edge. The same quad at Medium and High, since `dashboardGlow` falls off
+ * from a point and would light only the middle of a line.
+ */
+export function createCabinEdgeWash(opts: { color: number; width: number; height: number }): CabinGlowSprite {
+  const color = new THREE.Color(opts.color);
+  const mesh = new THREE.Mesh(
+    new THREE.PlaneGeometry(opts.width, opts.height),
+    additiveBasic(color, edgeAlphaTexture()),
+  );
+  mesh.name = GLOW_MESH_NAMES.edge;
+  mesh.renderOrder = 2;
+  return { mesh, kind: 'edge', uniforms: null, baseColor: color };
 }
 
 /**
