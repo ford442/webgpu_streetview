@@ -83,7 +83,7 @@ export interface CarInteriorAssemblyHost {
     digitalClock: DigitalClock | null;
     locationPanel: LocationPanel | null;
     lastLocationInfo: import('../../services/maps/panoLocation').PanoLocationInfo | null;
-    lastElevationM: number | null;
+    lastElevation: string;
     lastCompassHeading: number;
     lastRouteGuidance: import('../../services/routing/guidanceFormat').RouteGuidance | null;
     lastMediaInfo: { name: string; tags: string; playing: boolean };
@@ -237,7 +237,7 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
         host.locationPanel = new LocationPanel(host.vehicleConfig.accentColor, host.gpuProfile.name);
         cabin.add(host.locationPanel.mesh);
         host.locationPanel.setLocation(host.lastLocationInfo);
-        host.locationPanel.setElevation(host.lastElevationM);
+        host.locationPanel.setElevation(host.lastElevation);
         host.locationPanel.setHeading(host.lastCompassHeading);
         host.locationPanel.setNightGlow(host.lightingManager?.getEffectiveNight() ?? 0);
     }
@@ -256,7 +256,7 @@ export function buildInteriorFromBuilder(host: CarInteriorAssemblyHost): void {
         host.centerDisplay = new CenterDisplay(host.vehicleConfig, host.gpuProfile.name);
         cabin.add(host.centerDisplay.group);
         host.centerDisplay.setLocation(host.lastLocationInfo);
-        host.centerDisplay.setElevation(host.lastElevationM);
+        host.centerDisplay.setElevation(host.lastElevation);
         host.centerDisplay.setHeading(host.lastCompassHeading);
         host.centerDisplay.setRouteGuidance(host.lastRouteGuidance);
         host.centerDisplay.setMedia(host.lastMediaInfo.name, host.lastMediaInfo.tags, host.lastMediaInfo.playing);

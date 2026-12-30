@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { formatElevation } from '../../services/geo/elevation';
 import { type PanoLocationInfo, headingToCompass } from '../../services/maps/panoLocation';
 import { CONTENT_MAP_EMISSIVE, SCREEN_ROUGHNESS, locationPanelGlowFromNight } from './cabinLightingRamps';
 import { LOCATION_PANEL } from './centerStackLayout';
@@ -26,7 +25,7 @@ export class LocationPanel {
   private accent: string;
 
   private info: PanoLocationInfo | null = null;
-  private elevationM: number | null = null;
+  private elevation = '';
   private compass = 'N';
   private headingDeg = 0;
   /** Hash of the currently-rendered content, used to gate redraws/uploads. */
@@ -72,9 +71,8 @@ export class LocationPanel {
     this.render();
   }
 
-  /** Ground elevation in metres; null shows a placeholder. */
-  setElevation(metres: number | null): void {
-    this.elevationM = metres;
+  setElevation(text: string): void {
+    this.elevation = text;
     this.render();
   }
 
@@ -104,7 +102,7 @@ export class LocationPanel {
       i?.lat != null ? i.lat.toFixed(5) : '',
       i?.lng != null ? i.lng.toFixed(5) : '',
       i?.captureDate ?? '',
-      formatElevation(this.elevationM),
+      this.elevation,
       this.compass,
       Math.round(this.headingDeg),
     ].join('|');
@@ -182,7 +180,7 @@ export class LocationPanel {
     glow(coords ?? '—', 26, 168, 26);
 
     label('ELEV', W - 190, 132);
-    glow(formatElevation(this.elevationM), W - 26, 168, 26, 'right');
+    glow(this.elevation, W - 26, 168, 26, 'right');
 
     // Row 3 — heading (left) + capture date (right)
     label('HEADING', 26, 206);

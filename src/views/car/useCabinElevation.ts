@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { setCarElevation } from '../../car';
-import { elevationCellKey, lookupElevation } from '../../services/geo/elevation';
+import { elevationCellKey, formatElevation, lookupElevation } from '../../services/geo/elevation';
 import { haversineMeters } from '../../wasm/navigation';
 
 /** A reading from further away than this is another place's: blank it at once, not when the new one lands. */
@@ -15,10 +15,10 @@ export function useCabinElevation(position: google.maps.LatLng | null): void {
 
   useEffect(() => {
     const shown = shownFor.current;
-    if (lat === undefined || lng === undefined
-      || (shown && haversineMeters(shown.lat, shown.lng, lat, lng) > KEEP_WITHIN_M)) {
+    if (!shown || lat === undefined || lng === undefined
+      || (haversineMeters(shown.lat, shown.lng, lat, lng) > KEEP_WITHIN_M)) {
       shownFor.current = null;
-      setCarElevation(null);
+      setCarElevation(formatElevation(null));
     }
     if (lat === undefined || lng === undefined) return;
     // The request is left to finish (its answer is cached), only a late one is not shown.
@@ -26,7 +26,7 @@ export function useCabinElevation(position: google.maps.LatLng | null): void {
     void lookupElevation(lat, lng).then((metres) => {
       if (!current) return;
       shownFor.current = metres === null ? null : { lat, lng };
-      setCarElevation(metres);
+      setCarElevation(formatElevation(metres));
     });
     return () => {
       current = false;

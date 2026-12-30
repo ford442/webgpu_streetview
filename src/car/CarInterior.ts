@@ -83,7 +83,7 @@ export class CarInterior implements CarInteriorAssemblyHost {
     public digitalClock: DigitalClock | null = null;
     public locationPanel: LocationPanel | null = null;
     public lastLocationInfo: PanoLocationInfo | null = null;
-    public lastElevationM: number | null = null;
+    public lastElevation = '';
     public lastCompassHeading = 0;
     public lastRouteGuidance: RouteGuidance | null = null;
     public centerDisplay: CenterDisplay | null = null;
@@ -231,10 +231,10 @@ export class CarInterior implements CarInteriorAssemblyHost {
         this.digitalClock?.setLocation(info);
     }
 
-    public setElevation(metres: number | null): void {
-        this.lastElevationM = metres;
-        this.locationPanel?.setElevation(metres);
-        this.centerDisplay?.setElevation(metres);
+    public setElevation(text: string): void {
+        this.lastElevation = text;
+        this.locationPanel?.setElevation(text);
+        this.centerDisplay?.setElevation(text);
     }
 
     public setRouteGuidance(guidance: RouteGuidance | null): void {

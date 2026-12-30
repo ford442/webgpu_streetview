@@ -20,11 +20,12 @@ export function setCarLocationInfo(info: PanoLocationInfo | null): void {
     state.interior.setLocationInfo(info);
 }
 
-/** Ground elevation under the panorama, metres (null = unknown). */
-export function setCarElevation(metres: number | null): void {
-    const state = getState();
-    if (!state) return;
-    state.interior.setElevation(metres);
+/**
+ * Elevation text for the location panel and the centre screen. Formatted by the
+ * caller, so the lookup stays out of this chunk (`scripts/chunks.json` budget).
+ */
+export function setCarElevation(text: string): void {
+    getState()?.interior.setElevation(text);
 }
 
 /**
