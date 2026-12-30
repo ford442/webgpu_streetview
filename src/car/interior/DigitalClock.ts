@@ -30,6 +30,9 @@ export class DigitalClock {
   private accent: string;
 
   private timeZone: string | null = null;
+  /** The zone's short name, and the minute and zone it was looked up for. */
+  private zone = '';
+  private zoneMinute = '';
   /** Whole epoch second last formatted; the per-frame fast path compares this. */
   private renderedSec = Number.NaN;
   /** Currently-drawn text, used to gate redraws/uploads. */
@@ -124,18 +127,23 @@ export class DigitalClock {
     this.dirty = false;
 
     const { hh, mm, ss } = getZonedClock(nowMs, this.timeZone);
-    const zone = getZoneAbbreviation(nowMs, this.timeZone);
-    const key = `${hh}:${mm}:${ss} ${zone}`;
+    // DST changes on the minute, so the zone's name is looked up no more often.
+    const minute = `${hh}:${mm} ${this.timeZone}`;
+    if (minute !== this.zoneMinute) {
+      this.zoneMinute = minute;
+      this.zone = getZoneAbbreviation(nowMs, this.timeZone);
+    }
+    const key = `${hh}:${mm}:${ss} ${this.zone}`;
     if (key === this.renderedKey) return;
     this.renderedKey = key;
 
     // Blinking separators, as before; free because the key already changes each second.
     const sep = Number(ss) % 2 === 0 ? ':' : ' ';
-    this.draw(`${hh}${sep}${mm}${sep}${ss}`, zone);
+    this.draw(`${hh}${sep}${mm}${sep}${ss}`);
     this.texture.needsUpdate = true;
   }
 
-  private draw(text: string, zone: string): void {
+  private draw(text: string): void {
     const ctx = this.ctx;
     const W = this.canvas.width;
     const H = this.canvas.height;
@@ -164,7 +172,7 @@ export class DigitalClock {
     ctx.textBaseline = 'middle';
     ctx.fillStyle = this.accent;
     ctx.font = '700 18px "Courier New", "Consolas", monospace';
-    ctx.fillText(zone, W / 2, 62);
+    ctx.fillText(this.zone, W / 2, 62);
 
     ctx.shadowColor = this.accent;
     ctx.shadowBlur = 14;

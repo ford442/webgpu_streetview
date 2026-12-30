@@ -62,42 +62,26 @@ export function getZonedClock(epochMs: number, timeZone: string | null): ZonedCl
 }
 
 /**
- * Short zone names are locale data: `en-US` knows PST and EST but calls Paris
- * GMT+1, `en-GB` knows CET, and so on. The first locale with a name wins.
- */
-const ZONE_NAME_LOCALES = ['en-US', 'en-GB', 'en-AU', 'en-IN'];
-const OFFSET_ONLY = /^(GMT|UTC)[+-]/;
-
-const zoneNamers = new Map<string, Intl.DateTimeFormat[]>();
-
-function getZoneNamers(timeZone: string | null): Intl.DateTimeFormat[] {
-  const key = timeZone ?? '';
-  const hit = zoneNamers.get(key);
-  if (hit) return hit;
-  let made: Intl.DateTimeFormat[] = [];
-  try {
-    made = ZONE_NAME_LOCALES.map((locale) => new Intl.DateTimeFormat(locale, {
-      ...(timeZone ? { timeZone } : {}),
-      timeZoneName: 'short',
-    }));
-  } catch {
-    made = []; // RangeError: unknown zone
-  }
-  zoneNamers.set(key, made);
-  return made;
-}
-
-/**
  * Zone label at `epochMs`, DST-correct: an abbreviation where English has one
  * ("PST", "CEST"), else the offset ("GMT+9"). A null or unrecognised zone is
  * the viewer's own, the same fallback as {@link getZonedClock}.
+ *
+ * Short names are locale data: `en-US` knows PST but calls Paris GMT+1,
+ * `en-GB` knows CET, and so on. The first locale with a name wins. Builds up to
+ * four formatters, so not a per-frame call.
  */
 export function getZoneAbbreviation(epochMs: number, timeZone: string | null): string {
-  let offset = '';
-  for (const namer of getZoneNamers(timeZone)) {
-    const name = namer.formatToParts(epochMs).find((part) => part.type === 'timeZoneName')?.value ?? '';
-    if (name && !OFFSET_ONLY.test(name)) return name;
-    offset ||= name;
+  let label = '';
+  try {
+    for (const locale of ['en-US', 'en-GB', 'en-AU', 'en-IN']) {
+      // "4:00:00 AM PST": the zone is the last word in all four.
+      label = new Date(epochMs)
+        .toLocaleTimeString(locale, { timeZone: timeZone ?? undefined, timeZoneName: 'short' })
+        .split(/\s/).pop()!;
+      if (!/[+-]/.test(label)) break;
+    }
+    return label;
+  } catch {
+    return getZoneAbbreviation(epochMs, null); // RangeError: unknown zone
   }
-  return offset || (timeZone ? getZoneAbbreviation(epochMs, null) : '');
 }
