@@ -21,6 +21,7 @@ import {
   ALLOWED_THIRD_PARTY_FAILURES,
   type GateAllowance,
 } from './gateAllowlist';
+import { redactKeys } from '../../src/config/redactKeys';
 
 export type GateChannel = 'console' | 'pageerror' | 'request';
 
@@ -180,7 +181,7 @@ export class ConsoleNetworkGate {
       ...this.htmlMasquerades.map((text) => `missing asset: ${text}`),
       ...unmetExpectations.map((text) => `stale expectation: ${text}`),
     ];
-    return {
+    const report: GateReport = {
       origin: this.origin,
       requests: this.requests,
       consoleErrors: [...this.consoleErrors],
@@ -195,5 +196,7 @@ export class ConsoleNetworkGate {
       unmetExpectations,
       violations,
     };
+    // Reports are uploaded as CI artifacts, and Maps URLs carry the key.
+    return JSON.parse(redactKeys(JSON.stringify(report))) as GateReport;
   }
 }

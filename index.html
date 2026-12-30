@@ -48,6 +48,21 @@
         document.head.appendChild(script);
       })();
     </script>
+    <script>
+      // The scraper reads the Google Maps canvas outside Maps' own frame, so that
+      // context must keep its drawing buffer or every readback is black.
+      // Scoped to contexts created by Maps: the app's own renderers opt out.
+      (function preserveMapsDrawingBuffer() {
+        var getContext = HTMLCanvasElement.prototype.getContext;
+        HTMLCanvasElement.prototype.getContext = function (type, options) {
+          if ((type === 'webgl' || type === 'webgl2') &&
+              (new Error().stack || '').indexOf('maps.googleapis.com') !== -1) {
+            options = Object.assign({}, options, { preserveDrawingBuffer: true });
+          }
+          return getContext.call(this, type, options);
+        };
+      })();
+    </script>
   </head>
   <body>
     <noscript>You need to enable JavaScript to run this app.</noscript>

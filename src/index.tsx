@@ -5,9 +5,12 @@ import { WasmBootFailure } from './app/WasmBootFailure';
 import { installUnhandledRejectionCounter } from './debug/unhandledRejection';
 import { installSvGlobals } from './app/svGlobals';
 import { registerServiceWorker } from './offline/serviceWorkerRegistration';
+import { installConsoleKeyRedaction } from './config/redactKeys';
 import { loadBootWasm } from './renderer/bootWasm';
 import { startRuntimeContexts } from './runtime/contexts';
 
+// First: the Maps library and our own errors can quote a request URL, key included.
+installConsoleKeyRedaction();
 installUnhandledRejectionCounter();
 installSvGlobals();
 // The capability manifest (`__SV__.contexts`): battery, storage, refresh rate, display changes.
