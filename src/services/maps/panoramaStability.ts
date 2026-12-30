@@ -26,6 +26,8 @@ export const STABILITY_MIN_DELAY_TICKS = Math.round(
 export const STABILITY_MAX_TICKS = Math.round(
   STABILITY_MAX_WAIT_MS / STABILITY_POLL_INTERVAL_MS
 );
+/** Samples the elapsed-time cap needs first, so one long stall cannot release a hold unseen. */
+const STABILITY_MIN_SAMPLES = 2;
 
 /** True once the canvas fingerprint diverges from the pre-hold baseline. */
 export function hasPanoramaContentChanged(
@@ -72,6 +74,12 @@ export function advancePanoramaStabilityTick(
     holdBaselineFingerprint: string;
     panoStatus?: string;
     hasCanvas: boolean;
+    /**
+     * Time since the gate started. A tick waits for its sample, and on a slow
+     * GPU a sample waits for a whole frame, so 15 ticks can take over 10 s: the
+     * max wait has to hold in real time, not only in ticks.
+     */
+    elapsedMs: number;
   }
 ): { outcome: PanoramaStabilityTickOutcome; state: PanoramaStabilityTickState } {
   const next: PanoramaStabilityTickState = {
@@ -79,13 +87,16 @@ export function advancePanoramaStabilityTick(
     tickCount: state.tickCount + 1,
   };
 
+  const timedOut = next.tickCount >= STABILITY_MAX_TICKS
+    || (opts.elapsedMs >= STABILITY_MAX_WAIT_MS && next.tickCount >= STABILITY_MIN_SAMPLES);
+
   const status = opts.panoStatus;
   if (status && status !== 'OK') {
     return { outcome: { type: 'force-ready', reason: 'status-error' }, state: next };
   }
 
   if (!opts.hasCanvas) {
-    if (next.tickCount >= STABILITY_MAX_TICKS) {
+    if (timedOut) {
       return { outcome: { type: 'force-ready', reason: 'no-canvas-timeout' }, state: next };
     }
     return { outcome: { type: 'continue' }, state: { ...next, stableCount: 0 } };
@@ -109,7 +120,7 @@ export function advancePanoramaStabilityTick(
     next.lastFingerprint = fingerprint;
   }
 
-  if (next.tickCount >= STABILITY_MAX_TICKS) {
+  if (timedOut) {
     return { outcome: { type: 'force-ready', reason: 'timeout' }, state: next };
   }
 

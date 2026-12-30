@@ -146,6 +146,7 @@ describe('advancePanoramaStabilityTick', () => {
         fingerprint: baseline,
         holdBaselineFingerprint: baseline,
         hasCanvas: true,
+        elapsedMs: 0,
       });
       state = next;
       expect(outcome.type).toBe('continue');
@@ -162,6 +163,7 @@ describe('advancePanoramaStabilityTick', () => {
         fingerprint: baseline,
         holdBaselineFingerprint: baseline,
         hasCanvas: true,
+        elapsedMs: 0,
       }));
     }
 
@@ -170,6 +172,7 @@ describe('advancePanoramaStabilityTick', () => {
       fingerprint: newFp,
       holdBaselineFingerprint: baseline,
       hasCanvas: true,
+      elapsedMs: 0,
     }));
 
     let released = false;
@@ -178,6 +181,7 @@ describe('advancePanoramaStabilityTick', () => {
         fingerprint: newFp,
         holdBaselineFingerprint: baseline,
         hasCanvas: true,
+        elapsedMs: 0,
       });
       state = next;
       if (outcome.type === 'ready') released = true;
@@ -195,10 +199,24 @@ describe('advancePanoramaStabilityTick', () => {
         fingerprint: baseline,
         holdBaselineFingerprint: baseline,
         hasCanvas: true,
+        elapsedMs: 0,
       }));
     }
 
     expect(outcome).toEqual({ type: 'force-ready', reason: 'timeout' });
+  });
+
+  it('caps the wait in real time when slow frames make the ticks far apart', () => {
+    const opts = { fingerprint: baseline, holdBaselineFingerprint: baseline, hasCanvas: true };
+    const first = advancePanoramaStabilityTick(createPanoramaStabilityState(baseline), {
+      ...opts, elapsedMs: STABILITY_MAX_WAIT_MS * 2,
+    });
+    // One late sample says nothing about what the canvas is doing.
+    expect(first.outcome).toEqual({ type: 'continue' });
+    const second = advancePanoramaStabilityTick(first.state, {
+      ...opts, elapsedMs: STABILITY_MAX_WAIT_MS * 2 + 750,
+    });
+    expect(second.outcome).toEqual({ type: 'force-ready', reason: 'timeout' });
   });
 });
 

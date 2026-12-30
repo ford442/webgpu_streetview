@@ -379,6 +379,7 @@ export const StreetViewProvider: React.FC<StreetViewProviderProps> = ({
       const token = { stopped: false };
       gateToken = token;
       const baseline = holdBaselineFingerprintRef.current;
+      const gateStartedAt = frameNow();
       let stabilityState: PanoramaStabilityTickState | null = null;
       let tickPending = false;
 
@@ -400,6 +401,7 @@ export const StreetViewProvider: React.FC<StreetViewProviderProps> = ({
           holdBaselineFingerprint: baselineFingerprint,
           panoStatus: status,
           hasCanvas,
+          elapsedMs: frameNow() - gateStartedAt,
         });
         stabilityState = state;
 
