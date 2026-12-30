@@ -27,6 +27,7 @@ NC='\033[0m'
 fail()  { echo -e "${RED}FAIL${NC}  $*" >&2; exit 1; }
 warn()  { echo -e "${YEL}WARN${NC}  $*"; }
 ok()    { echo -e "${GRN} OK ${NC}  $*"; }
+mask()  { if (( ${#1} > 12 )); then echo "${1:0:4}...${1: -4}"; else echo "****"; fi; }
 
 echo "=== Maps API key pre-deploy check ==="
 echo
@@ -39,7 +40,7 @@ fi
 # 2. Placeholder detection
 PLACEHOLDER_RE='(your[_-]?(google[_-]?)?maps[_-]?api[_-]?key|YOUR_MAPS_API_KEY|placeholder|replace|<.*>|AIzaSy-placeholder)'
 if echo "$KEY" | grep -qiE "$PLACEHOLDER_RE"; then
-  fail "Key looks like a placeholder: '$KEY'"
+  fail "Key looks like a placeholder: '$(mask "$KEY")'"
 fi
 
 ok "Key is not a placeholder"
@@ -87,5 +88,5 @@ echo "    • Billing account linked and active"
 echo "━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━"
 echo
 echo -e "${GRN}Key check passed. Proceed with:${NC}"
-echo "  MAPS_API_KEY=\"$KEY\" python deploy.py"
+echo "  MAPS_API_KEY=\"<the key you just checked: $(mask "$KEY")>\" python deploy.py"
 echo

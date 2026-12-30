@@ -227,6 +227,10 @@ def _validate_build_index(build_path: Path) -> None:
     print("  build/index.html looks valid (main JS bundle present, no %PUBLIC_URL%).")
 
 
+def _mask_key(key: str) -> str:
+    return f"{key[:4]}...{key[-4:]}" if len(key) > 12 else "****"
+
+
 def _validate_maps_key(key: str) -> None:
     if not key or _is_placeholder(key):
         print("\n" + "!" * 70)
@@ -241,7 +245,7 @@ def _validate_maps_key(key: str) -> None:
         print("  Double-check the key is correct before deploying.\n")
         return
 
-    print(f"  Probing Maps JS API with key {key[:8]}...{key[-4:]} (checks billing & API-enabled)…", end=" ", flush=True)
+    print(f"  Probing Maps JS API with key {_mask_key(key)} (checks billing & API-enabled)…", end=" ", flush=True)
     try:
         resp = requests.get(
             "https://maps.googleapis.com/maps/api/js",
@@ -261,7 +265,7 @@ def _validate_maps_key(key: str) -> None:
             print("  NOTE: Referrer restrictions cannot be verified from a script.")
             print("        Confirm test.1ink.us and go.1ink.us are in the key's allowlist in GCP Console.")
     except Exception as exc:
-        print(f"SKIP (network error: {exc})")
+        print(f"SKIP (network error: {str(exc).replace(key, _mask_key(key))})")
 
 
 def _inject_sentinel_into_bundle(data: bytes, sentinel: str, value: str, window_var: str) -> bytes:
@@ -542,7 +546,7 @@ def deploy_bundle(config: DeployConfig, build_path: Path, dry_run: bool = False,
     print("Building zip archive...")
     if config.maps_api_key:
         print(
-            f"  MAPS_API_KEY provided (masked: {config.maps_api_key[:8]}...{config.maps_api_key[-4:]}) "
+            f"  MAPS_API_KEY provided (masked: {_mask_key(config.maps_api_key)}) "
             "— will bake into JS bundle"
         )
     else:
@@ -620,7 +624,7 @@ def main() -> None:
     print(f"\n=== {'Deployment complete' if success else 'Deployment finished with errors'} ===")
     if success:
         print("Post-deploy verification (do this now):")
-        print(f"  1. curl -s https://{site_host}/streetview/static/js/main.*.js | grep -o 'AIzaSy[^\"]*' | head -1")
+        print(f"  1. curl -s https://{site_host}/streetview/static/js/main.*.js | grep -o 'AIzaSy[^\"]*' | head -1 | sed -E 's/^(.{{4}}).*(.{{4}})$/\\1...\\2/'")
         print("  2. Hard refresh the demo; no 'This page can't load Google Maps correctly'")
         print("  3. Check GCP: key has referrers for both hosts + billing + JS API + Directions enabled")
         print(f"  4. curl -sI https://{site_host}/streetview/ | grep -i cross-origin-embedder")
