@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import * as THREE from 'three';
 import { VEHICLES } from '../VehicleManager';
 import { resolveSteeringWheel } from '../vehicleLayout';
@@ -34,6 +34,9 @@ import { DASH } from './CarInteriorDashboardBuilder';
 import { buildInteriorLighting } from './LightingBuilder';
 import { steeringAxis } from './CarInteriorSteeringBuilder';
 import { createCabinPmrem } from './cabinPmrem';
+import { resetCabinMaterialBackendForTests, setCabinMaterialBackend } from './cabinMaterialBackend';
+import { setCabinTslApi } from './cabinTslRegistry';
+import type { CabinTslApi } from './cabinTslMaterials';
 
 const RENDERER = { isWebGLRenderer: true } as unknown as CabinRenderer;
 
@@ -180,4 +183,39 @@ describe('LightingBuilder — studio IBL ownership', () => {
             expect((toDash / nearest) ** 2).toBeLessThan(3);
         },
     );
+});
+
+describe('LightingBuilder — the sun comes in through the glass', () => {
+    const node = { isNode: true };
+    const createSunThroughGlassNode = vi.fn(() => node);
+
+    beforeEach(() => {
+        createSunThroughGlassNode.mockClear();
+        setCabinTslApi({ createSunThroughGlassNode } as unknown as CabinTslApi);
+    });
+    afterEach(() => {
+        setCabinTslApi(undefined);
+        resetCabinMaterialBackendForTests();
+    });
+
+    const sunNode = () => {
+        const roofShade = () => 1;
+        const { sunLight } = buildInteriorLighting(
+            new THREE.Scene(), new THREE.Group(), RENDERER, VEHICLES.sedan, { roofShade },
+        );
+        return { sunLight, roofShade, colorNode: (sunLight as { colorNode?: unknown }).colorNode };
+    };
+
+    it('shades the sun with the car body on the WebGPU cabin, without a shadow map', () => {
+        setCabinMaterialBackend('webgpu');
+        const { sunLight, roofShade, colorNode } = sunNode();
+        expect(createSunThroughGlassNode).toHaveBeenCalledWith(sunLight, roofShade);
+        expect(colorNode).toBe(node);
+        expect(sunLight.castShadow).toBe(false);
+    });
+
+    it('leaves the WebGL fallback on the plain light', () => {
+        expect(sunNode().colorNode).toBeUndefined();
+        expect(createSunThroughGlassNode).not.toHaveBeenCalled();
+    });
 });
