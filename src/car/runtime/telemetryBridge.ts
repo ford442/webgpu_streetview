@@ -20,6 +20,13 @@ export function setCarLocationInfo(info: PanoLocationInfo | null): void {
     state.interior.setLocationInfo(info);
 }
 
+/** Ground elevation under the panorama, metres (null = unknown). */
+export function setCarElevation(metres: number | null): void {
+    const state = getState();
+    if (!state) return;
+    state.interior.setElevation(metres);
+}
+
 /**
  * Update the live compass heading shown on the location readout panel.
  */

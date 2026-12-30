@@ -24,6 +24,7 @@ export {
     setCarWipers,
     setCarSeatOffset,
     setCarLocationInfo,
+    setCarElevation,
     setCarCompassHeading,
     setCarRouteGuidance,
     setCarPanoEnvironment,

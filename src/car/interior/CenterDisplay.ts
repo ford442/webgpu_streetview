@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { formatElevation } from '../../services/geo/elevation';
 import { type PanoLocationInfo, headingToCompass } from '../../services/maps/panoLocation';
 import { createAccentMaterial } from './MaterialFactory';
 import { DISPLAY_FRAME_GLOW, SCREEN_ROUGHNESS, centerDisplayGlowFromNight } from './cabinLightingRamps';
@@ -43,6 +44,7 @@ export class CenterDisplay {
 
     private page: DisplayPage = 'nav';
     private info: PanoLocationInfo | null = null;
+    private elevationM: number | null = null;
     private headingDeg = 0;
     private mediaName = '';
     private mediaTags = '';
@@ -141,6 +143,11 @@ export class CenterDisplay {
         this.info = info;
     }
 
+    /** Ground elevation in metres; null shows a placeholder. */
+    setElevation(metres: number | null): void {
+        this.elevationM = metres;
+    }
+
     setHeading(heading: number): void {
         this.headingDeg = ((heading % 360) + 360) % 360;
     }
@@ -224,6 +231,7 @@ export class CenterDisplay {
                 return [
                     'nav',
                     this.info?.address ?? this.info?.description ?? '',
+                    formatElevation(this.elevationM),
                     Math.round(this.headingDeg / 2),
                 ].join('|');
             case 'media':
@@ -448,6 +456,8 @@ export class CenterDisplay {
         ctx.font = '600 20px "SF Mono", "Consolas", monospace';
         ctx.textAlign = 'left';
         ctx.fillText(coords, 28, 140);
+        ctx.textAlign = 'right';
+        ctx.fillText(`ELEV ${formatElevation(this.elevationM)}`, W - 28, 140);
 
         // Compass ribbon: ticks every 15°, cardinal labels, sliding with heading.
         const ribbonY = 220;

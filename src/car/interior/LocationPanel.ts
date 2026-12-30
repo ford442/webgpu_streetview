@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { formatElevation } from '../../services/geo/elevation';
 import { type PanoLocationInfo, headingToCompass } from '../../services/maps/panoLocation';
 import { CONTENT_MAP_EMISSIVE, SCREEN_ROUGHNESS, locationPanelGlowFromNight } from './cabinLightingRamps';
 import { LOCATION_PANEL } from './centerStackLayout';
@@ -7,7 +8,7 @@ import { LOCATION_PANEL } from './centerStackLayout';
  * LocationPanel
  *
  * A CanvasTexture dash panel (512×256) rendering the panorama's location:
- * road/area name, lat/lng, compass heading, and capture date, in a VFD
+ * road/area name, lat/lng, elevation, compass heading, and capture date, in a VFD
  * (vacuum-fluorescent-display) style to match the instrument cluster.
  *
  * Texture uploads are gated: the canvas is only redrawn (and `needsUpdate`
@@ -25,6 +26,7 @@ export class LocationPanel {
   private accent: string;
 
   private info: PanoLocationInfo | null = null;
+  private elevationM: number | null = null;
   private compass = 'N';
   private headingDeg = 0;
   /** Hash of the currently-rendered content, used to gate redraws/uploads. */
@@ -70,6 +72,12 @@ export class LocationPanel {
     this.render();
   }
 
+  /** Ground elevation in metres; null shows a placeholder. */
+  setElevation(metres: number | null): void {
+    this.elevationM = metres;
+    this.render();
+  }
+
   /** Update the live compass; only redraws when the 8-point sector changes. */
   setHeading(heading: number): void {
     this.headingDeg = ((heading % 360) + 360) % 360;
@@ -96,6 +104,7 @@ export class LocationPanel {
       i?.lat != null ? i.lat.toFixed(5) : '',
       i?.lng != null ? i.lng.toFixed(5) : '',
       i?.captureDate ?? '',
+      formatElevation(this.elevationM),
       this.compass,
       Math.round(this.headingDeg),
     ].join('|');
@@ -168,9 +177,12 @@ export class LocationPanel {
     label('LOCATION', 26, 46);
     glow(this.fit(road ?? '— NO SIGNAL —', 30, '700 30px monospace'), 26, 84, 30);
 
-    // Row 2 — coordinates
+    // Row 2 — coordinates (left) + elevation (right)
     label('COORD', 26, 132);
     glow(coords ?? '—', 26, 168, 26);
+
+    label('ELEV', W - 190, 132);
+    glow(formatElevation(this.elevationM), W - 26, 168, 26, 'right');
 
     // Row 3 — heading (left) + capture date (right)
     label('HEADING', 26, 206);
