@@ -40,6 +40,7 @@ import { useAppBootLinks } from './useAppBootLinks';
 import { AppShortcuts } from './useAppShortcuts';
 import { useTripBindings } from './useTripBindings';
 import { useTripRecording } from './useTripRecording';
+import { cruiseHopsPerTick } from './cruiseHops';
 import { getActiveRouteGuide } from '../services/routing/tripController';
 import { ConnectedChrome } from './shell/ConnectedChrome';
 import { CinemaLayer } from './shell/CinemaLayer';
@@ -162,12 +163,13 @@ export function AppShell() {
     loadOfflineRouteGraphNodes: routePrefetch.loadAllCachedNodes,
     // In car mode the gearshift is the speed selector: P/N park cruise, D
     // keeps the classic single hop, 2/3 chain extra hops per tick.
-    // Free-look parks cruise (0 hops) so looking around does not advance the
-    // panorama; switching back to car resumes immediately with the current gear.
-    hopsPerTick: () =>
-      viewModeRef.current === 'car'
-        ? (getCarRuntime()?.getGearHopCount() ?? 1)
-        : 0,
+    // Free-look parks plain cruise (0 hops) so looking around does not advance
+    // the panorama; a routed drive goes on there. See cruiseHops.ts.
+    hopsPerTick: () => cruiseHopsPerTick(
+      viewModeRef.current,
+      () => getCarRuntime()?.getGearHopCount() ?? 1,
+      getActiveRouteGuide() !== null,
+    ),
     routeGuide: getActiveRouteGuide,
   });
   onAuthFailureRef.current = () => setIsCruiseMode(false);

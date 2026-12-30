@@ -111,8 +111,13 @@ test.describe('routed drive', () => {
     const endedAt = await countersSnapshot(page);
 
     const resnapCalls = (endedAt.budget.bySource['route-resnap'] ?? 0) - (startedAt.budget.bySource['route-resnap'] ?? 0);
-    const panoramaCalls = endedAt.budget.panorama - startedAt.budget.panorama;
-    expect(panoramaCalls - resnapCalls, `getPanorama calls other than route re-snaps over ${windowLengthM} m of on-route hops`).toBe(0);
+    // The two sources that look up wherever the view settles, however it got there: the capture date and
+    // its timeline. Following the route itself adds none.
+    const passive = ['pano-image-date', 'historical-crawl', 'route-resnap'];
+    const grown = Object.entries(endedAt.budget.bySource)
+      .filter(([source, used]) => used > (startedAt.budget.bySource[source] ?? 0) && !passive.includes(source))
+      .map(([source]) => source);
+    expect(grown, `Maps lookups made to follow the route over ${windowLengthM} m of on-route hops`).toEqual([]);
     expect(endedAt.trip.resnaps - startedAt.trip.resnaps, 'trip re-snaps').toBe(resnapCalls);
     expect(endedAt.trip.error).toBeNull();
     expect(await page.evaluate(() => (window as unknown as SvWindow).__STREETVIEW_PROBE__?.getWarnings() ?? []), 'hold-pause warnings while driving').toEqual([]);
