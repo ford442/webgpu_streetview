@@ -13,7 +13,7 @@ This file is a short pointer so Claude Code sessions land on the right doc witho
 
 ## Critical danger zones (do not skip)
 
-- **Canvas scraping** (`src/components/StreetView.tsx`) — opacity must stay `1`; recovery is continuous.
+- **Canvas scraping** (`src/components/StreetView.tsx`) — opacity must stay `1`; recovery is continuous. The inline `preserveDrawingBuffer` override in `index.html` (Maps contexts only) must stay, or every scrape reads black.
 - **Hold-pause** (`Renderer.ts`, `WebGPUCanvas.tsx`, `useStreetView.tsx`) — never upload live GMaps canvas while `holdActive`; use `window.__STREETVIEW_PROBE__`.
 - **Input hijacking** — UI overlays must `stopPropagation` on mouse/keyboard events.
 - **Maps API keys / secrets** — runtime `public/config.js` / deploy `MAPS_API_KEY`; referrer allowlist per host. Only `scripts/public-env-keys.json` keys are inlined into the bundle; never track `.env*` (only `*.example`); `git.sh` requires a message and stages tracked files only (gitleaks runs in CI).
