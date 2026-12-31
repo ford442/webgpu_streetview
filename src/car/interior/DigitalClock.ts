@@ -2,17 +2,17 @@ import * as THREE from 'three';
 import type { PanoLocationInfo } from '../../services/maps/panoLocation';
 import { CONTENT_MAP_EMISSIVE, SCREEN_ROUGHNESS } from './cabinLightingRamps';
 import { DASH_CLOCK } from './centerStackLayout';
-import { getZonedClock } from '../../services/geo/localTime';
+import { getZoneAbbreviation, getZonedClock } from '../../services/geo/localTime';
 import { preloadTimeZoneLookup, resolveTimeZone } from '../../services/geo/panoTimeZone';
 
 /**
  * DigitalClock
  *
  * The dash clock: a CanvasTexture plane showing the *panorama's* local time as
- * HH:MM:SS. The zone comes from the pano's lat/lng via an offline lookup
+ * HH:MM:SS over its zone's abbreviation (PST, CET, GMT+9). The zone comes from the pano's lat/lng via an offline lookup
  * (`panoTimeZone`), so it is DST-correct and costs no Maps API calls. While the
  * zone is unknown (no coordinates, lookup still loading, lookup failed) it shows
- * the viewer's system time, as it did before panorama zones existed.
+ * the viewer's system time and zone, as it did before panorama zones existed.
  *
  * This is the single owner of clock formatting and drawing. It has no timer:
  * `CarInterior.update()` calls `update()` every frame, which is a single integer
@@ -30,6 +30,9 @@ export class DigitalClock {
   private accent: string;
 
   private timeZone: string | null = null;
+  /** The zone's short name, and the minute and zone it was looked up for. */
+  private zone = '';
+  private zoneMinute = '';
   /** Whole epoch second last formatted; the per-frame fast path compares this. */
   private renderedSec = Number.NaN;
   /** Currently-drawn text, used to gate redraws/uploads. */
@@ -124,7 +127,13 @@ export class DigitalClock {
     this.dirty = false;
 
     const { hh, mm, ss } = getZonedClock(nowMs, this.timeZone);
-    const key = `${hh}:${mm}:${ss}`;
+    // DST changes on the minute, so the zone's name is looked up no more often.
+    const minute = `${hh}:${mm} ${this.timeZone}`;
+    if (minute !== this.zoneMinute) {
+      this.zoneMinute = minute;
+      this.zone = getZoneAbbreviation(nowMs, this.timeZone);
+    }
+    const key = `${hh}:${mm}:${ss} ${this.zone}`;
     if (key === this.renderedKey) return;
     this.renderedKey = key;
 
@@ -159,17 +168,21 @@ export class DigitalClock {
     ctx.fillStyle = bevel;
     ctx.fillRect(6, 6, W - 12, H - 12);
 
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillStyle = this.accent;
+    ctx.font = '700 18px "Courier New", "Consolas", monospace';
+    ctx.fillText(this.zone, W / 2, 62);
+
     ctx.shadowColor = this.accent;
     ctx.shadowBlur = 14;
     ctx.fillStyle = this.accent;
     // 8 monospace glyphs at 40px ≈ 192px: clears the 5-9px bezel on a 256px canvas.
     ctx.font = '700 40px "Courier New", "Consolas", monospace';
-    ctx.textAlign = 'center';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(text, W / 2 + 0.5, H / 2 + 1.5);
+    ctx.fillText(text, W / 2 + 0.5, 34.5);
 
     ctx.shadowBlur = 0;
-    ctx.fillText(text, W / 2, H / 2 + 1);
+    ctx.fillText(text, W / 2, 34);
 
     ctx.strokeStyle = '#2a2a38';
     ctx.lineWidth = 3;

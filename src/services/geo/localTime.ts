@@ -60,3 +60,28 @@ export function getZonedClock(epochMs: number, timeZone: string | null): ZonedCl
   }
   return hh && mm && ss ? { hh, mm, ss } : systemClock(epochMs);
 }
+
+/**
+ * Zone label at `epochMs`, DST-correct: an abbreviation where English has one
+ * ("PST", "CEST"), else the offset ("GMT+9"). A null or unrecognised zone is
+ * the viewer's own, the same fallback as {@link getZonedClock}.
+ *
+ * Short names are locale data: `en-US` knows PST but calls Paris GMT+1,
+ * `en-GB` knows CET, and so on. The first locale with a name wins. Builds up to
+ * four formatters, so not a per-frame call.
+ */
+export function getZoneAbbreviation(epochMs: number, timeZone: string | null): string {
+  let label = '';
+  try {
+    for (const locale of ['en-US', 'en-GB', 'en-AU', 'en-IN']) {
+      // "4:00:00 AM PST": the zone is the last word in all four.
+      label = new Date(epochMs)
+        .toLocaleTimeString(locale, { timeZone: timeZone ?? undefined, timeZoneName: 'short' })
+        .split(/\s/).pop()!;
+      if (!/[+-]/.test(label)) break;
+    }
+    return label;
+  } catch {
+    return getZoneAbbreviation(epochMs, null); // RangeError: unknown zone
+  }
+}

@@ -249,7 +249,7 @@ webgpu_streetview/
 │   │   │   ├── LODManager.ts
 │   │   │   ├── performance.ts       # Cabin GPU profiles, LOD, texture optimisation (applyPerformanceProfile)
 │   │   │   ├── InteractionHelper.ts
-│   │   │   ├── DigitalClock.ts      # Dash clock: pano-local HH:MM:SS, upload-gated
+│   │   │   ├── DigitalClock.ts      # Dash clock: pano-local HH:MM:SS + zone name, upload-gated
 │   │   │   ├── PostProcessingManager.ts
 │   │   │   └── PerformanceProfiler.ts
 │   │   ├── ui/                      # Reusable car dashboard UI primitives

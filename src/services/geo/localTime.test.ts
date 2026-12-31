@@ -1,4 +1,4 @@
-import { getZonedClock } from './localTime';
+import { getZoneAbbreviation, getZonedClock } from './localTime';
 
 const utc = (y: number, mo: number, d: number, h = 0, mi = 0, s = 0): number =>
   Date.UTC(y, mo - 1, d, h, mi, s);
@@ -57,5 +57,31 @@ describe('getZonedClock', () => {
       // Negative result is cached; a second call still works.
       expect(fmt(ms, 'Not/AZone')).toBe(system(ms));
     });
+  });
+});
+
+describe('getZoneAbbreviation', () => {
+  const winter = utc(2026, 1, 15, 12);
+  const summer = utc(2026, 7, 15, 12);
+
+  it.each([
+    ['America/Los_Angeles', 'PST', 'PDT'],
+    ['America/New_York', 'EST', 'EDT'],
+    ['Europe/London', 'GMT', 'BST'],
+    ['Europe/Paris', 'CET', 'CEST'],
+    ['Asia/Kolkata', 'IST', 'IST'],
+  ])('%s is %s in January and %s in July', (zone, january, july) => {
+    expect(getZoneAbbreviation(winter, zone)).toBe(january);
+    expect(getZoneAbbreviation(summer, zone)).toBe(july);
+  });
+
+  it('gives the offset where English has no abbreviation', () => {
+    expect(getZoneAbbreviation(winter, 'Asia/Tokyo')).toBe('GMT+9');
+    expect(getZoneAbbreviation(winter, 'Asia/Kathmandu')).toBe('GMT+5:45');
+  });
+
+  it('falls back to the viewer’s zone for a null or unknown one', () => {
+    expect(getZoneAbbreviation(winter, null)).not.toBe('');
+    expect(getZoneAbbreviation(winter, 'Not/AZone')).toBe(getZoneAbbreviation(winter, null));
   });
 });

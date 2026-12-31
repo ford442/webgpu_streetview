@@ -399,7 +399,7 @@
   },
   {
     "path": "src/car/interior/DigitalClock.ts",
-    "note": "Dash clock: pano-local HH:MM:SS, upload-gated"
+    "note": "Dash clock: pano-local HH:MM:SS + zone name, upload-gated"
   },
   {
     "path": "src/car/interior/PostProcessingManager.ts"
