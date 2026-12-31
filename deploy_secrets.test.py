@@ -134,6 +134,16 @@ class DeploySecretsTest(unittest.TestCase):
         self.assertEqual([[n for n, _ in p] for p in parts], [["small.js"], ["model.onnx"], ["small2.js"]])
         self.assertEqual(len(deploy.plan_parts(files, 0)), 1)
 
+    def test_upload_overrides_the_same_size_skip_for_everything_but_model_weights(self):
+        deploy = _load_deploy_module()
+        config = self._config(deploy)
+        ok = mock.Mock(status_code=200)
+        ok.json.return_value = {"uploaded": 1, "failed": []}
+        for part, forced in (([("index.html", b"x")], "1"), ([("models/a.glb", b"x")], "1"), ([("models/a.onnx", b"x")], None)):
+            with mock.patch.object(deploy.requests, "post", return_value=ok) as posted:
+                self.assertTrue(deploy._upload_part(config, "http://x/bundle", "streetview", "p", part))
+            self.assertEqual(posted.call_args.kwargs["data"].get("force"), forced, part[0][0])
+
     def test_upload_splits_a_refused_part_until_it_is_accepted(self):
         deploy = _load_deploy_module()
         config = self._config(deploy)
