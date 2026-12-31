@@ -9,11 +9,12 @@ import React, { act } from 'react';
 import { renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const fp = vi.hoisted(() => ({ value: 'A', calls: 0 }));
+const fp = vi.hoisted(() => ({ value: 'A', calls: 0, delayMs: 0 }));
 vi.mock('../../renderer/frameSource/canvasFingerprint', () => ({
   readCanvasFingerprint: () => {
     fp.calls += 1;
-    return Promise.resolve(fp.value);
+    if (!fp.delayMs) return Promise.resolve(fp.value);
+    return new Promise((resolve) => setTimeout(() => resolve(fp.value), fp.delayMs));
   },
 }));
 
@@ -59,6 +60,7 @@ beforeEach(() => {
   mapsCanvasSource.reset();
   fp.value = 'A';
   fp.calls = 0;
+  fp.delayMs = 0;
   (globalThis as unknown as { google: unknown }).google = { maps: { event: { removeListener: vi.fn() } } };
   vi.spyOn(console, 'log').mockImplementation(() => undefined);
   // The outgoing-frame snapshot canvas (jsdom has no 2D context).
@@ -116,6 +118,15 @@ describe('useStreetView hold gate', () => {
     expect(result.current.isPanoramaReady).toBe(false);
     await act(async () => {
       await vi.advanceTimersByTimeAsync(STABILITY_POLL_INTERVAL_MS * 3);
+    });
+    expect(result.current.isPanoramaReady).toBe(true);
+  });
+
+  it('keeps the max wait in real time when each sample waits for a slow frame', async () => {
+    const { result } = await armHop();
+    fp.delayMs = 750; // about one frame of a software GPU
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(STABILITY_MAX_WAIT_MS + fp.delayMs * 2);
     });
     expect(result.current.isPanoramaReady).toBe(true);
   });
