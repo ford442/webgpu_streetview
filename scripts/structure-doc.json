@@ -110,6 +110,10 @@
     "note": "Pure host snapshot / guest-apply helpers"
   },
   {
+    "path": "src/app/cruiseHops.ts",
+    "note": "Hops per cruise tick: gear in car mode, 1 on a routed drive in free look"
+  },
+  {
     "path": "src/app/historicalExperience.ts",
     "note": "Pure historical after-label helper"
   },
