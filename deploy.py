@@ -479,6 +479,16 @@ def _describe_failure(response: "requests.Response") -> str:
     return f"{response.status_code}: {response.text[:400]} [{headers}]"
 
 
+def _upload_form(config: DeployConfig, target_folder: str, part: list[tuple[str, bytes]]) -> dict[str, str]:
+    """Form fields for one part. The API skips a file whose size matches the remote copy unless `force`
+    is set, and a new index.html or build-info.json differs only in same-length hashes. Only the large,
+    SHA-pinned model weights keep that skip."""
+    form = {"target_folder": target_folder, "target_site": config.deploy_target}
+    if not all(name.endswith(".onnx") for name, _ in part):
+        form["force"] = "1"
+    return form
+
+
 def _post_part(
     config: DeployConfig, url: str, target_folder: str, label: str, part: list[tuple[str, bytes]]
 ) -> tuple[bool, Optional[int]]:
@@ -491,7 +501,7 @@ def _post_part(
             response = requests.post(
                 url,
                 files={"bundle": ("build.zip", zip_bytes, "application/zip")},
-                data={"target_folder": target_folder, "target_site": config.deploy_target},
+                data=_upload_form(config, target_folder, part),
                 headers={"X-Deploy-Token": config.deploy_token},
                 timeout=300,
             )
