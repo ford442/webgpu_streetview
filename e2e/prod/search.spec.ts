@@ -4,7 +4,8 @@ import { KEYED, NEEDS_KEY, openApp, readCallBudget, snapshot, useMapsKey, waitFo
 /**
  * Production smoke, flow 3: place search, then teleport. The shell renders without a key; teleporting
  * needs one. A coordinate paste is the cheap, deterministic destination: it must teleport (one metered
- * `teleport-prefetch` lookup, a hold) and never touch Places / Geocoding (`BILLING_SAFETY_CHECKLIST.md`).
+ * `streetViewLookup`, a hold) and never touch Places / Geocoding (`BILLING_SAFETY_CHECKLIST.md`). That one
+ * coverage lookup already returns the panorama to go to, so a `teleport-prefetch` on top would be waste.
  */
 
 test('the search shell is present with Nearby POIs off and makes no Places call on load', async ({ page }) => {
@@ -55,10 +56,11 @@ test.describe('teleport', () => {
       .toBe(true);
 
     const after = await readCallBudget(page);
-    const teleportLookups = (after.bySource['teleport-prefetch'] ?? 0) - (before.bySource['teleport-prefetch'] ?? 0);
-    expect(teleportLookups, 'teleport-prefetch lookups').toBeGreaterThanOrEqual(1);
-    expect(teleportLookups, 'teleport-prefetch lookups').toBeLessThanOrEqual(3);
-    expect(after.placeSearch - before.placeSearch, 'a coordinate paste is not a Places / Geocoding call').toBe(0);
+    const grew = (source: string) => (after.bySource[source] ?? 0) - (before.bySource[source] ?? 0);
+    expect(grew('streetViewLookup'), 'coverage lookups for the pasted coordinate').toBe(1);
+    expect(grew('teleport-prefetch'), 'second lookups for a panorama already found').toBe(0);
+    // The search meter counts the coverage lookup too: anything beyond it is Places or Geocoding.
+    expect(after.placeSearch - before.placeSearch, 'a coordinate paste is not a Places / Geocoding call').toBe(1);
     expect(placesHits).toEqual([]);
     expect(await page.evaluate(() => (window as unknown as SvWindow).__STREETVIEW_PROBE__?.getWarnings() ?? [])).toEqual([]);
     await snapshot(page, testInfo, 'street-view-teleported');
