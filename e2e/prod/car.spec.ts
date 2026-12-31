@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { KEYED, NEEDS_KEY, openApp, snapshot, useMapsKey, waitForRenderer, type SvWindow } from './app';
+import { KEYED, NEEDS_KEY, cabinReadout, openApp, snapshot, useMapsKey, waitForRenderer, type SvWindow } from './app';
 
 /**
  * Production smoke, flow 4: car / cabin mode. Enter it, take the pointer lock and give it up again (what
@@ -18,7 +18,7 @@ test.describe('car / cabin mode', () => {
 
     // --- enter the cabin (a user gesture: it also unlocks Web Audio) ---
     await page.getByRole('button', { name: /Car Mode/i }).click();
-    await expect(page.getByRole('region', { name: /Car Dashboard Controls/i })).toBeVisible({ timeout: 90_000 });
+    await expect(cabinReadout(page)).toBeVisible({ timeout: 90_000 });
     await expect
       .poll(async () => page.evaluate(() => (window as unknown as SvWindow).__CABIN_RENDERER_PROBE__?.ready ?? false), { timeout: 90_000, message: 'cabin renderer ready' })
       .toBe(true);
@@ -36,7 +36,7 @@ test.describe('car / cabin mode', () => {
     await expect
       .poll(async () => page.evaluate(() => document.pointerLockElement === null), { timeout: 10_000, message: 'pointer lock released' })
       .toBe(true);
-    await expect(page.getByRole('region', { name: /Car Dashboard Controls/i })).toBeVisible();
+    await expect(cabinReadout(page)).toBeVisible();
 
     // --- the vehicle model advances as the car is driven (W hops forward; the hop sets the target speed) ---
     const speeds = new Set<number>();

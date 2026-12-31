@@ -1,5 +1,5 @@
 import { test, expect } from './fixtures';
-import { KEYED, NEEDS_KEY, openApp, snapshot, useMapsKey, waitForRenderer, type SvWindow } from './app';
+import { KEYED, NEEDS_KEY, cabinReadout, openApp, snapshot, useMapsKey, waitForRenderer, type SvWindow } from './app';
 
 /**
  * Production smoke, flow 6: renderer fallbacks (`docs/RENDERER_FALLBACK.md`).
@@ -76,7 +76,7 @@ test.describe('renderer fallbacks', () => {
       await openApp(page, `?${flag}`);
       await waitForRenderer(page);
       await page.getByRole('button', { name: /Car Mode/i }).click();
-      await expect(page.getByRole('region', { name: /Car Dashboard Controls/i })).toBeVisible({ timeout: 90_000 });
+      await expect(cabinReadout(page)).toBeVisible({ timeout: 90_000 });
       await expect
         .poll(async () => page.evaluate(() => (window as unknown as SvWindow).__CABIN_RENDERER_PROBE__?.ready ?? false), { timeout: 90_000, message: 'cabin renderer ready' })
         .toBe(true);
