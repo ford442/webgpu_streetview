@@ -54,7 +54,7 @@ const LiveConditionsControl: React.FC = () => {
           {line}
         </div>
       )}
-      {/* Always shown: the car's dash uses their elevation data with live conditions off. */}
+      {/* Always shown: the car's dash uses their data with live conditions off. */}
       <div style={{ color: '#777', fontSize: 11, marginTop: 4 }}>
         Weather and elevation data by{' '}
         <a href="https://open-meteo.com/" target="_blank" rel="noreferrer" style={{ color: '#9ec9e2' }}>
