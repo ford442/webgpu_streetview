@@ -14,7 +14,8 @@ test.describe('car mode', () => {
     // CarModeView only mounts when the scraped canvas is ready.
     const dashboard = page.getByRole('region', { name: /Car Dashboard Controls/i });
     if (hasMapsKey) {
-      await expect(dashboard).toBeVisible({ timeout: 90_000 });
+      // The readout inside, not the region: in the default immersive HUD the region itself has no height.
+      await expect(dashboard.getByRole('status', { name: /^Speed / })).toBeVisible({ timeout: 90_000 });
     } else if (await dashboard.isVisible().catch(() => false)) {
       expect(getUncaught(page)).toEqual([]);
     }

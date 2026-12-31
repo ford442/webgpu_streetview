@@ -85,6 +85,14 @@ export async function waitForRenderer(page: Page, timeout = 120_000): Promise<vo
     .toBe('ok');
 }
 
+/**
+ * The cabin's speed / rpm / gear readout, the one dashboard control every HUD mode shows. Look for this, not
+ * its "Car Dashboard Controls" region: in the default immersive HUD the region's only child is positioned
+ * out of its flow, so the region has no height of its own and counts as hidden.
+ */
+export const cabinReadout = (page: Page) =>
+  page.getByRole('region', { name: /Car Dashboard Controls/i }).getByRole('status', { name: /^Speed / });
+
 /** Street View point of view and the session's Maps call meter, through the hold-pause probe. */
 export async function readPov(page: Page): Promise<{ heading: number; pitch: number; zoom: number; carHeading: number }> {
   return page.evaluate(() => {
