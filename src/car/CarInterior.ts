@@ -84,6 +84,7 @@ export class CarInterior implements CarInteriorAssemblyHost {
     public locationPanel: LocationPanel | null = null;
     public lastLocationInfo: PanoLocationInfo | null = null;
     public lastElevation = '';
+    public lastWeather = '';
     public lastCompassHeading = 0;
     public lastRouteGuidance: RouteGuidance | null = null;
     public centerDisplay: CenterDisplay | null = null;
@@ -235,6 +236,11 @@ export class CarInterior implements CarInteriorAssemblyHost {
         this.lastElevation = text;
         this.locationPanel?.setElevation(text);
         this.centerDisplay?.setElevation(text);
+    }
+
+    public setWeather(text: string): void {
+        this.lastWeather = text;
+        this.centerDisplay?.setWeather(text);
     }
 
     public setRouteGuidance(guidance: RouteGuidance | null): void {

@@ -28,6 +28,11 @@ export function setCarElevation(text: string): void {
     getState()?.interior.setElevation(text);
 }
 
+/** Weather text for the centre screen's header ('' hides it), formatted by the caller too. */
+export function setCarWeatherText(text: string): void {
+    getState()?.interior.setWeather(text);
+}
+
 /**
  * Update the live compass heading shown on the location readout panel.
  */

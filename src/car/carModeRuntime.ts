@@ -60,6 +60,7 @@ export {
 export {
     setCarLocationInfo,
     setCarElevation,
+    setCarWeatherText,
     setCarCompassHeading,
     setCarRouteGuidance,
     setCarPanoEnvironment,
