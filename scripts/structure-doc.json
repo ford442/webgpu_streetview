@@ -661,6 +661,10 @@
     "note": "Offline lat/lng → IANA zone (lazy tz-lookup chunk)"
   },
   {
+    "path": "src/services/geo/elevation.ts",
+    "note": "Dash elevation: Open-Meteo, one request per ~110 m cell"
+  },
+  {
     "path": "src/services/maps/cesiumImagery.ts",
     "note": "Globe imagery/terrain resolution (Ion token → CartoCDN fallback)"
   },

@@ -321,7 +321,8 @@ webgpu_streetview/
 │   │   └── geo/
 │   │       ├── geoTimeUtils.ts      # Sun/moon position, time-of-day colors
 │   │       ├── localTime.ts         # HH:MM:SS in an IANA zone (Intl, DST-correct)
-│   │       └── panoTimeZone.ts      # Offline lat/lng → IANA zone (lazy tz-lookup chunk)
+│   │       ├── panoTimeZone.ts      # Offline lat/lng → IANA zone (lazy tz-lookup chunk)
+│   │       └── elevation.ts         # Dash elevation: Open-Meteo, one request per ~110 m cell
 │   ├── wasm/
 │   │   ├── navigation.ts            # findBestLink() + angle math + haversine
 │   │   └── navigation.test.ts       # Unit tests for navigation math

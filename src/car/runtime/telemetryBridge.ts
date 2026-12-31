@@ -21,6 +21,14 @@ export function setCarLocationInfo(info: PanoLocationInfo | null): void {
 }
 
 /**
+ * Elevation text for the location panel and the centre screen. Formatted by the
+ * caller, so the lookup stays out of this chunk (`scripts/chunks.json` budget).
+ */
+export function setCarElevation(text: string): void {
+    getState()?.interior.setElevation(text);
+}
+
+/**
  * Update the live compass heading shown on the location readout panel.
  */
 export function setCarCompassHeading(heading: number): void {

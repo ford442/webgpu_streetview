@@ -43,6 +43,7 @@ export class CenterDisplay {
 
     private page: DisplayPage = 'nav';
     private info: PanoLocationInfo | null = null;
+    private elevation = '';
     private headingDeg = 0;
     private mediaName = '';
     private mediaTags = '';
@@ -141,6 +142,10 @@ export class CenterDisplay {
         this.info = info;
     }
 
+    setElevation(text: string): void {
+        this.elevation = text;
+    }
+
     setHeading(heading: number): void {
         this.headingDeg = ((heading % 360) + 360) % 360;
     }
@@ -224,6 +229,7 @@ export class CenterDisplay {
                 return [
                     'nav',
                     this.info?.address ?? this.info?.description ?? '',
+                    this.elevation,
                     Math.round(this.headingDeg / 2),
                 ].join('|');
             case 'media':
@@ -448,6 +454,8 @@ export class CenterDisplay {
         ctx.font = '600 20px "SF Mono", "Consolas", monospace';
         ctx.textAlign = 'left';
         ctx.fillText(coords, 28, 140);
+        ctx.textAlign = 'right';
+        ctx.fillText(`ELEV ${this.elevation}`, W - 28, 140);
 
         // Compass ribbon: ticks every 15°, cardinal labels, sliding with heading.
         const ribbonY = 220;

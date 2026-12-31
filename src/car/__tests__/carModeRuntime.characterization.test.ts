@@ -98,7 +98,7 @@ const PUBLIC_API = [
     'cycleWiperStalk', 'getWiperStalkPosition', 'setCarGear', 'getCarGear',
     'getGearHopCount', 'setCabinLeverHandlers', 'setWiperSpeed', 'getWiperState',
     'updateCarMode', 'setCarSteering', 'setCarWipers', 'setCarSeatOffset',
-    'setCarLocationInfo', 'setCarCompassHeading', 'setCarPanoEnvironment',
+    'setCarLocationInfo', 'setCarElevation', 'setCarCompassHeading', 'setCarPanoEnvironment',
     'setCarSunPosition', 'updateCarGauges', 'toggleCarHeadlights', 'toggleCarDomeLight',
     'setCarHeadlights', 'setCarDomeLight', 'getCarDomeLightState', 'setCarMediaInfo',
     'isCarCenterDisplayHit', 'cycleCarDisplayPage', 'isCarDomeSwitchHit',

@@ -2,6 +2,7 @@ import { setCarZoomFOV } from '../../car';
 import { useCabinEnvironment } from '../../hooks/useCabinEnvironment';
 import { usePanoInfoPanel } from '../../hooks/usePanoInfoPanel';
 import { usePovEffect } from '../../state';
+import { useCabinElevation } from './useCabinElevation';
 import { useCabinRouteGuidance } from './useCabinRouteGuidance';
 
 interface CabinFeedsProps {
@@ -10,8 +11,8 @@ interface CabinFeedsProps {
 }
 
 /**
- * What the app tells the cabin about the world: where it is, the light, the
- * route, the zoom. Renders nothing.
+ * What the app tells the cabin about the world: where it is and how high, the
+ * light, the route, the zoom. Renders nothing.
  *
  * The cabin is built asynchronously, and everything sent before it exists is
  * dropped. As a component keyed on `cabinEpoch` these hooks mount when there is
@@ -19,6 +20,7 @@ interface CabinFeedsProps {
  */
 export function CabinFeeds({ panorama, position }: CabinFeedsProps): null {
   usePanoInfoPanel(panorama, position);
+  useCabinElevation(position);
   useCabinRouteGuidance();
   useCabinEnvironment(panorama, position);
   usePovEffect((p) => p.zoom, setCarZoomFOV);
