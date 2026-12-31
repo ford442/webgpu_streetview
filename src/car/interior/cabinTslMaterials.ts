@@ -13,13 +13,14 @@ import * as THREE from 'three';
 // `three/tsl` is not resolvable under tsconfig `moduleResolution: "node"`
 // (node10 ignores package.json `exports`). `three/webgpu` re-exports the TSL
 // namespace and already has a working type path in this repo.
-import { MeshBasicNodeMaterial, TSL } from 'three/webgpu';
+import { MeshBasicNodeMaterial, TSL, type NodeBuilder } from 'three/webgpu';
 import type { DashboardGlowUniforms } from '../../shaders/dashboardGlow';
 import type { RearviewMirrorUniforms } from '../../shaders/rearviewMirrorGlass';
 import type { VanityMirrorUniforms } from '../../shaders/vanityMirror';
 import type { WindowWeatherOverlayUniforms } from '../../shaders/windowWeatherOverlay';
 import type { CupLiquidUniforms } from '../../shaders/cupLiquid';
 import { DROPLET_SHADE } from '../../shaders/glassDroplets';
+import { SKY_FALLOFF, SKY_WINDOWS } from './skyAperture';
 import { SUN_APERTURE, SUN_PATCH_GAIN, SUN_SHADE_LEVEL } from './sunAperture';
 import {
     WorldPlaneClippingGroup,
@@ -37,10 +38,12 @@ const {
     atan,
     clamp,
     distance,
+    dot,
     float,
     length,
     max,
     mix,
+    normalWorld,
     positionWorld,
     pow,
     renderGroup,
@@ -383,8 +386,96 @@ function createSunThroughGlassNode(light: THREE.DirectionalLight, roofShade: () 
             .mul(step(float(1e-5), t))
             .mul(overHeader.oneMinus());
 
-        const reaches = overSill.mul(overHeader.mul(roof).oneMinus()).mul(pillar.oneMinus());
+        // Outside the side glass (the mirrors): in the sun unless the ray enters the cabin.
+        const past = abs(p.x).sub(a.sideX).toVar();
+        const tIn = past.div(max(abs(sun.x), 1e-4)).toVar();
+        const zIn = p.z.add(sun.z.mul(tIn));
+        const clear = p.x.mul(sun.x).greaterThanEqual(0)
+            .or(p.y.add(sun.y.mul(tIn)).greaterThan(a.header))
+            .or(zIn.lessThan(a.frontZ))
+            .or(zIn.greaterThan(a.rearZ));
+        const outside = past.greaterThanEqual(0.005).and(p.y.greaterThanEqual(a.outsideY)).and(clear);
+
+        const through = overSill.mul(overHeader.mul(roof).oneMinus()).mul(pillar.oneMinus());
+        const reaches = select(outside, float(1), through);
         return radiance.mul(mix(float(SUN_SHADE_LEVEL), float(1), reaches));
+    })();
+}
+
+/**
+ * The hemisphere light's sky colour, which also scales every indirect term of
+ * the surface by `skyReachesCabin` (`skyAperture.ts`, the reference; keep the
+ * two in step).
+ *
+ * It hangs on a light because `ambientOcclusion` is what three multiplies the
+ * IBL, sky fill, clearcoat and sheen by, and a light's node runs for every lit
+ * material. A material's own `aoNode` would say the same, but a node on a
+ * material makes `NodeMaterialObserver` re-upload that object every frame.
+ */
+function createSkyThroughGlassNode(
+    light: THREE.HemisphereLight,
+    roofShade: () => number,
+    effectiveNight: () => number,
+) {
+    const f = SKY_FALLOFF;
+    const a = SUN_APERTURE;
+    const radiance = uniform(new THREE.Color())
+        .setGroup(renderGroup)
+        .onRenderUpdate(function () {
+            this.value.copy(light.color).multiplyScalar(light.intensity);
+        });
+    const roof = uniform(0).setGroup(renderGroup).onRenderUpdate(() => roofShade());
+
+    const night = uniform(0).setGroup(renderGroup).onRenderUpdate(() => effectiveNight());
+
+    const skyLevel = Fn(() => {
+        const p = positionWorld;
+        const n = normalWorld;
+        const sum = float(0).toVar();
+        for (const w of SKY_WINDOWS) {
+            const centre = vec3(...w.centre);
+            const half = vec3(...w.half);
+            const nearest = clamp(p, centre.sub(half), centre.add(half));
+            const d = mix(centre, nearest, f.slide).sub(p).toVar();
+            const r2 = dot(d, d).add(1e-4).toVar();
+            const facing = max(dot(d, n), 0);
+            const through = max([d.x, d.y, d.z][w.axis]!.mul(w.out), 0);
+            const factor = facing.mul(through).mul(w.area).div(r2.mul(r2.mul(Math.PI).add(w.area)));
+            sum.addAssign(w.roof ? factor.mul(roof.oneMinus()) : factor);
+        }
+        const near = smoothstep(float(0), float(f.nearDepth), abs(p.z.sub(a.frontZ)))
+            .oneMinus()
+            .mul(smoothstep(float(f.nearLo), float(f.nearHi), p.y))
+            .mul(n.y.mul(0.5).add(0.5))
+            .mul(mix(float(1), float(f.nearRoofed), roof));
+        const ledge = smoothstep(float(0), float(f.ledgeDepth), abs(p.x).sub(a.sideX).negate())
+            .oneMinus()
+            .mul(smoothstep(float(f.ledgeLo), float(a.sideSill - f.soft), p.y))
+            .mul(max(n.y, 0))
+            .mul(f.ledgeOpen)
+            .mul(mix(float(1), float(f.nearRoofed), roof));
+        const well = mix(float(f.wellLevel), float(1), smoothstep(float(f.wellFloor), float(f.wellTop), p.y));
+        const direct = max(max(sum, near), ledge).mul(f.gain).min(1);
+        const bounce = mix(float(f.bounce), float(f.bounceNight), night);
+        const trench = smoothstep(float(f.trenchHalf), float(f.trenchHalf + 0.06), abs(p.x))
+            .oneMinus()
+            .mul(smoothstep(float(f.trenchFront), float(f.trenchFront + 0.25), p.z))
+            .mul(smoothstep(float(f.trenchTop), float(f.trenchTop + 0.3), p.y).oneMinus());
+        const inside = mix(bounce, float(1), direct).mul(well).mul(mix(float(1), float(f.trenchLevel), trench));
+
+        const past = max(
+            smoothstep(float(a.sideX), float(a.sideX + 2 * f.soft), abs(p.x)),
+            smoothstep(float(-a.frontZ), float(-a.frontZ + 2 * f.soft), p.z.negate()),
+        );
+        const outside = past.mul(smoothstep(float(a.sideSill - 2 * f.soft), float(a.sideSill), p.y));
+        return mix(inside, float(1), outside);
+    });
+
+    return Fn((_inputs: readonly unknown[], builder: NodeBuilder) => {
+        // The type package has no `context`; three's own `AONode` writes the same field.
+        const { context } = builder as unknown as { context: { ambientOcclusion?: ReturnType<typeof float> } };
+        context.ambientOcclusion?.mulAssign(skyLevel());
+        return radiance;
     })();
 }
 
@@ -400,6 +491,8 @@ export interface CabinTslApi {
     createDashboardGlowMaterial: typeof createDashboardGlowTslMaterial;
     /** `colorNode` for the cabin's sun: direct light only where it comes in through a window. */
     createSunThroughGlassNode: typeof createSunThroughGlassNode;
+    /** `colorNode` for the hemisphere light: the sky, falling off into the cabin from the glass. */
+    createSkyThroughGlassNode: typeof createSkyThroughGlassNode;
 }
 
 /** @public Read off the dynamic `import()` in `createCabinRenderer.ts` (knip cannot see that). */
@@ -412,4 +505,5 @@ export const cabinTslApi: CabinTslApi = {
     createCupLiquidMaterial: createCupLiquidTslMaterial,
     createDashboardGlowMaterial: createDashboardGlowTslMaterial,
     createSunThroughGlassNode,
+    createSkyThroughGlassNode,
 };

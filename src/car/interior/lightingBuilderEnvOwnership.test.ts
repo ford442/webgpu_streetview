@@ -185,13 +185,16 @@ describe('LightingBuilder — studio IBL ownership', () => {
     );
 });
 
-describe('LightingBuilder — the sun comes in through the glass', () => {
+describe('LightingBuilder — the sun and the sky come in through the glass', () => {
     const node = { isNode: true };
+    const skyNode = { isNode: true };
     const createSunThroughGlassNode = vi.fn(() => node);
+    const createSkyThroughGlassNode = vi.fn(() => skyNode);
 
     beforeEach(() => {
         createSunThroughGlassNode.mockClear();
-        setCabinTslApi({ createSunThroughGlassNode } as unknown as CabinTslApi);
+        createSkyThroughGlassNode.mockClear();
+        setCabinTslApi({ createSunThroughGlassNode, createSkyThroughGlassNode } as unknown as CabinTslApi);
     });
     afterEach(() => {
         setCabinTslApi(undefined);
@@ -200,10 +203,15 @@ describe('LightingBuilder — the sun comes in through the glass', () => {
 
     const sunNode = () => {
         const roofShade = () => 1;
-        const { sunLight } = buildInteriorLighting(
-            new THREE.Scene(), new THREE.Group(), RENDERER, VEHICLES.sedan, { roofShade },
+        const effectiveNight = () => 0.5;
+        const { sunLight, hemisphereLight } = buildInteriorLighting(
+            new THREE.Scene(), new THREE.Group(), RENDERER, VEHICLES.sedan, { roofShade, effectiveNight },
         );
-        return { sunLight, roofShade, colorNode: (sunLight as { colorNode?: unknown }).colorNode };
+        return {
+            sunLight, hemisphereLight, roofShade, effectiveNight,
+            colorNode: (sunLight as { colorNode?: unknown }).colorNode,
+            skyColorNode: (hemisphereLight as { colorNode?: unknown }).colorNode,
+        };
     };
 
     it('shades the sun with the car body on the WebGPU cabin, without a shadow map', () => {
@@ -214,8 +222,17 @@ describe('LightingBuilder — the sun comes in through the glass', () => {
         expect(sunLight.castShadow).toBe(false);
     });
 
+    it('hangs the sky falloff on the hemisphere light, under the same roof', () => {
+        setCabinMaterialBackend('webgpu');
+        const { hemisphereLight, roofShade, effectiveNight, skyColorNode } = sunNode();
+        expect(createSkyThroughGlassNode).toHaveBeenCalledWith(hemisphereLight, roofShade, effectiveNight);
+        expect(skyColorNode).toBe(skyNode);
+    });
+
     it('leaves the WebGL fallback on the plain light', () => {
         expect(sunNode().colorNode).toBeUndefined();
+        expect(sunNode().skyColorNode).toBeUndefined();
         expect(createSunThroughGlassNode).not.toHaveBeenCalled();
+        expect(createSkyThroughGlassNode).not.toHaveBeenCalled();
     });
 });

@@ -209,6 +209,8 @@ export function bootstrapCarInterior(
         quality,
         // Off `host`: a vehicle swap changes the config, the roof button the height.
         roofShade: () => roofShade(roofGroup.position.y, host.vehicleConfig.hasRoof),
+        // The manager is built from these lights, further down.
+        effectiveNight: () => host.lightingManager?.getEffectiveNight() ?? 0,
     });
     const panoEnvironment = new PanoEnvironment(renderer, scene);
 

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as THREE from 'three';
 import { VEHICLES, type VehicleType } from '../VehicleManager';
+import { resetCabinMaterialBackendForTests, setCabinMaterialBackend } from './cabinMaterialBackend';
 import { skyVisibility, type CabinDepth } from './cabinLightingRamps';
 import { CarInteriorDoorBuilder } from './CarInteriorDoorBuilder';
 import type { CarInteriorMaterials } from './CarInteriorMaterials';
@@ -37,7 +38,15 @@ describe('sky occlusion', () => {
   beforeEach(() => {
     vi.spyOn(console, 'log').mockImplementation(() => undefined);
   });
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    resetCabinMaterialBackendForTests();
+  });
+
+  it('leaves the material alone on the WebGPU cabin, which shades per point', () => {
+    setCabinMaterialBackend('webgpu');
+    expect(shadeFromSky(new THREE.MeshStandardMaterial(), 'footwell', true).aoMap).toBeNull();
+  });
 
   it('gets darker the deeper a surface sits, and an open car lets more in', () => {
     for (const roof of [true, false]) {

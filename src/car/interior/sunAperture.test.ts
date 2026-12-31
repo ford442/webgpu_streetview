@@ -64,6 +64,22 @@ describe('sunReachesCabin', () => {
         expect(sunReachesCabin([0.2, 1.25, -0.9], sunAt(0, 45), 1)).toBe(1);
     });
 
+    it('lights both mirror housings alike with the sun on the car\'s axis', () => {
+        for (const [bearing, altitude] of [[0, 45], [180, 45], [0, 20], [2, 45], [-2, 45], [0, 90]] as const) {
+            for (const y of [0.94 + 0.08, 1.05, 1.17]) {
+                expect(sunReachesCabin([1.02, y, -0.5], sunAt(bearing, altitude), 1)).toBe(1);
+                expect(sunReachesCabin([-1.02, y, -0.5], sunAt(bearing, altitude), 1)).toBe(1);
+            }
+        }
+    });
+
+    it('the roof still shades a mirror from a sun across the car', () => {
+        expect(sunReachesCabin([1.02, 1.1, -0.5], sunAt(-90, 45), 1)).toBe(0);
+        expect(sunReachesCabin([-1.02, 1.1, -0.5], sunAt(90, 45), 1)).toBe(0);
+        // Low enough and it comes in one window and out of the other.
+        expect(sunReachesCabin([1.02, 1.1, -0.5], sunAt(-90, 8), 1)).toBe(1);
+    });
+
     it('is finite with the sun straight overhead', () => {
         expect(sunReachesCabin(CONSOLE, [0, 1, 0], 1)).toBe(0);
         expect(sunReachesCabin(CONSOLE, [0, 1, 0], 0)).toBe(1);
