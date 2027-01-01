@@ -45,6 +45,8 @@ export interface InteriorLightingOptions {
   quality?: 'high' | 'medium' | 'low';
   /** How much of the roof is over the cabin (`sunAperture.roofShade`), read every frame. Omitted = an open car. */
   roofShade?: () => number;
+  /** The rig's effective night (0-1), read every frame. Omitted = day. */
+  effectiveNight?: () => number;
 }
 
 /**
@@ -189,9 +191,14 @@ export function buildInteriorLighting(
   scene.add(sunLight.target);
   // Shadowed by the car body, analytically (`sunAperture.ts`). A node, so WebGPU
   // only: the `?cabin=webgl` fallback keeps the plain light.
+  // The sky falls off from the windows the same way (`skyAperture.ts`).
   if (getCabinMaterialBackend() === 'webgpu') {
-    const node = getCabinTslApi()?.createSunThroughGlassNode(sunLight, options.roofShade ?? (() => 0));
-    Object.assign(sunLight, { colorNode: node });
+    const tsl = getCabinTslApi();
+    const roof = options.roofShade ?? (() => 0);
+    Object.assign(sunLight, { colorNode: tsl?.createSunThroughGlassNode(sunLight, roof) });
+    Object.assign(hemisphereLight, {
+      colorNode: tsl?.createSkyThroughGlassNode(hemisphereLight, roof, options.effectiveNight ?? (() => 0)),
+    });
   }
 
   return {

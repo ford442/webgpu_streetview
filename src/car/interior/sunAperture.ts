@@ -28,6 +28,8 @@ export const SUN_APERTURE = {
   pillarHalf: 0.045,
   /** Softness of a shadow edge, half width. */
   soft: 0.02,
+  /** Beside the glass and above this, a surface is outside the car: the side mirrors. */
+  outsideY: 1.005,
 } as const;
 
 /**
@@ -60,10 +62,27 @@ function smoothstep(lo: number, hi: number, x: number): number {
 type Vec3 = readonly [number, number, number];
 
 /**
+ * Whether the sun reaches a surface outside the side glass without crossing the
+ * cabin. The windows are followed from the inside, so with the sun on the car's
+ * axis the ray from one mirror was sent across the cabin to the far window and
+ * stopped at the roof, and that housing went darker than its twin.
+ */
+function clearOfCabin(p: Vec3, sun: Vec3): boolean {
+  const a = SUN_APERTURE;
+  const past = Math.abs(p[0]) - a.sideX;
+  if (past < 0.005 || p[1] < a.outsideY) return false;
+  if (p[0] * sun[0] >= 0) return true;
+  const t = past / Math.max(Math.abs(sun[0]), 1e-4);
+  const z = p[2] + sun[2] * t;
+  return p[1] + sun[1] * t > a.header || z < a.frontZ || z > a.rearZ;
+}
+
+/**
  * Share (0–1) of the direct sun that reaches `p`. `sun` points towards the sun
  * and is normalised; `roof` is `roofShade`.
  */
 export function sunReachesCabin(p: Vec3, sun: Vec3, roof: number): number {
+  if (clearOfCabin(p, sun)) return 1;
   const a = SUN_APERTURE;
   const [px, py, pz] = p;
   const sx = sun[0] >= 0 ? 1 : -1;

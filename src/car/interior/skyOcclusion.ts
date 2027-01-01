@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { getCabinMaterialBackend } from './cabinMaterialBackend';
 import { skyVisibility, type CabinDepth } from './cabinLightingRamps';
 
 /**
@@ -13,12 +14,16 @@ import { skyVisibility, type CabinDepth } from './cabinLightingRamps';
  *
  * One black texel per material: the level lives in `aoMapIntensity`, and the
  * material's own dispose sweep can free the texture without touching another.
+ *
+ * The `?cabin=webgl` fallback only. The WebGPU cabin works the level out per
+ * fragment (`skyAperture.ts`), and the two would multiply.
  */
 export function shadeFromSky<T extends THREE.MeshStandardMaterial>(
   material: T,
   depth: CabinDepth,
   hasRoof: boolean,
 ): T {
+  if (getCabinMaterialBackend() === 'webgpu') return material;
   const texel = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
   texel.needsUpdate = true;
   material.aoMap = texel;
